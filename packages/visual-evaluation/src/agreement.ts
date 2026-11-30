@@ -22,9 +22,9 @@ export function evaluateVisualCueAgreement(
     string,
   ];
   if (bundles.some((bundle) =>
-    bundle.ratings[0].reviewerID !== reviewerPair[0]
-    || bundle.ratings[1].reviewerID !== reviewerPair[1])) {
-    throw new TypeError("Cohen's kappa requires one consistently ordered reviewer pair.");
+    !bundle.ratings.some((rating) => rating.reviewerID === reviewerPair[0])
+    || !bundle.ratings.some((rating) => rating.reviewerID === reviewerPair[1]))) {
+    throw new TypeError("Cohen's kappa requires the same reviewer pair for every item.");
   }
 
   const firstCounts = emptyCounts();
@@ -34,7 +34,9 @@ export function evaluateVisualCueAgreement(
   let adjudicatedDisagreementCount = 0;
   let unresolvedCount = 0;
   for (const bundle of bundles) {
-    const [first, second] = bundle.ratings;
+    const [first, second] = bundle.ratings[0].reviewerID === reviewerPair[0]
+      ? bundle.ratings
+      : [bundle.ratings[1], bundle.ratings[0]];
     firstCounts[first.label] += 1;
     secondCounts[second.label] += 1;
     labelCounts[first.label] += 1;
