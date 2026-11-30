@@ -129,7 +129,7 @@ test("agreement rejects duplicate items and reports degenerate kappa honestly", 
   });
   assert.throws(
     () => evaluateVisualCueAgreement([one, inconsistentPair]),
-    /consistently ordered reviewer pair/,
+    /same reviewer pair/,
   );
 });
 
