@@ -191,3 +191,22 @@ function adjudication(
     resolution: "resolved-disagreement",
   };
 }
+
+
+test("agreement is unchanged when ratings from the same pair are reversed", () => {
+  const bundles = [
+    agreeingBundle(0, "closure-observed"),
+    agreeingBundle(10, "closure-not-observed"),
+    parseVisualCueAnnotationBundle({
+      ...bundle(
+        annotation(21, "reviewer-slp-001", "closure-observed", "item-study-0003"),
+        annotation(22, "reviewer-slp-002", "closure-not-observed", "item-study-0003"),
+        "item-study-0003",
+      ),
+      adjudication: adjudication("reviewer-slp-003", "closure-not-observed"),
+    }),
+  ];
+  const reversed = [...bundles];
+  reversed[2] = { ...bundles[2]!, ratings: [bundles[2]!.ratings[1], bundles[2]!.ratings[0]] };
+  assert.deepEqual(evaluateVisualCueAgreement(reversed), evaluateVisualCueAgreement(bundles));
+});
