@@ -30,3 +30,4 @@ work/child-label-feasibility-20260929/
 work/
 # Vendor Core ML weights exceed GitHub's file limit; see RESOURCE-MANIFEST-v1.json.
 apps/ios-learner/WhisperResources/*.mlmodelc/
+apps/cadence/Cadence.xcodeproj/

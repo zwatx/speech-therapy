@@ -1,0 +1,86 @@
+name: Cadence
+
+options:
+  bundleIdPrefix: com.cadence.speechtherapy
+  deploymentTarget:
+    iOS: "18.0"
+  groupSortPosition: top
+
+packages:
+  CadenceAcousticGuide:
+    path: ../../packages/cadence-acoustic-guide
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  Cadence:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Resources
+    dependencies:
+      - package: CadenceAcousticGuide
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cadence.speechtherapy.app
+        PRODUCT_NAME: Cadence
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Cadence
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Cadence records each practice word so its feedback service can listen to how the sounds came out. Recordings aren't kept after practice.
+        INFOPLIST_KEY_NSCameraUsageDescription: Cadence can show a mirror of your mouth while you practice. Camera images are not saved or sent anywhere.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Cadence connects to a feedback service on this device or your local network to listen to practice words.
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+  CadenceTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: Cadence
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cadence.speechtherapy.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+  CadenceUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - UITests
+    dependencies:
+      - target: Cadence
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cadence.speechtherapy.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+schemes:
+  Cadence:
+    build:
+      targets:
+        Cadence: all
+        CadenceTests: [test]
+        CadenceUITests: [test]
+    test:
+      targets:
+        - CadenceTests
+        - CadenceUITests
