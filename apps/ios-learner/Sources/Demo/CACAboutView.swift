@@ -18,6 +18,14 @@ struct CACAboutView: View {
             "The word preview uses the camera after you start a sound check or choose Show preview. You can hide it while continuing with audio. It visualizes facial movement on this phone. Camera images, face meshes and movement values are not saved or sent. Movement indicators do not measure pronunciation correctness."
           )
         }
+        #if DEBUG && targetEnvironment(simulator)
+          Section("Research tools") {
+            NavigationLink("Phoneme model preview") {
+              ResearchPhonemeLabView()
+            }
+            .accessibilityIdentifier("cadence.phonemes.open")
+          }
+        #endif
         Section("Pronunciation source") {
           Text(PracticeLibrary.sourceNotice)
           DisclosureGroup("Dictionary license") {

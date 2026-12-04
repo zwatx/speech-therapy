@@ -88,7 +88,7 @@
         configuration: configuration, delegate: LoopbackOnlyDelegate(), delegateQueue: nil)
     }
 
-    private final class LoopbackOnlyDelegate: NSObject, URLSessionTaskDelegate {
+    fileprivate final class LoopbackOnlyDelegate: NSObject, URLSessionTaskDelegate {
       func urlSession(
         _ session: URLSession, task: URLSessionTask,
         willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
@@ -343,6 +343,73 @@
             && !fields["clinicalUseEligible"]!.boolean()
             && !fields["productionUseEligible"]!.boolean()
         } catch { return false }
+      }
+    }
+  #endif
+  #if targetEnvironment(simulator)
+    @MainActor
+    final class ResearchPhonemeClient {
+      static let audioLimit = 132_000
+      private static let endpoint = URL(string: "http://127.0.0.1:8796/v1/phonemes")!
+      private static let inventory = Set(
+        "AA AE AH AO AW AY B CH D DH EH ER EY F G HH IH IY JH K L M N NG OW OY P R S SH T TH UH UW V W Y Z ZH"
+          .split(separator: " ").map(String.init))
+      private let session: URLSession
+
+      private struct Response: Decodable {
+        let phones: [String]
+        let frames: Int
+        let samples: Int
+        let audioSHA256: String
+        let model: String
+        let checkpointLockSHA256: String
+      }
+
+      init() {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 20
+        session = URLSession(
+          configuration: configuration,
+          delegate: ResearchAssessmentClient.LoopbackOnlyDelegate(), delegateQueue: nil)
+      }
+
+      func recognize(_ audio: Data) async throws -> [String] {
+        guard audio.count > 44, audio.count <= Self.audioLimit else {
+          throw ResearchAssessmentError.invalidRecording
+        }
+        var request = URLRequest(url: Self.endpoint, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.httpBody = audio
+        request.setValue("audio/wav", forHTTPHeaderField: "Content-Type")
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse else {
+          throw ResearchAssessmentError.invalidResponse
+        }
+        if http.statusCode == 400 { throw ResearchAssessmentError.invalidRecording }
+        guard http.statusCode == 200,
+          http.value(forHTTPHeaderField: "Content-Type") == "application/json"
+        else { throw ResearchAssessmentError.serviceUnavailable }
+        var body = Data()
+        for try await byte in bytes {
+          guard body.count < 8_192 else { throw ResearchAssessmentError.invalidResponse }
+          body.append(byte)
+        }
+        try Task.checkCancellation()
+        let parsed = try JSONDecoder().decode(Response.self, from: body)
+        let digest = SHA256.hash(data: audio).map { String(format: "%02x", $0) }.joined()
+        guard parsed.model == "local-pasketti-temporal-ensemble",
+          parsed.checkpointLockSHA256 == "fdcb693844d7d241a8fcbcc034eee4e5c0aec25bf073f202c10b91e47b7d416b",
+          parsed.audioSHA256 == digest, (400...64_000).contains(parsed.samples),
+          parsed.frames == (parsed.samples - 400) / 320 + 1,
+          parsed.phones.count <= parsed.frames,
+          parsed.phones.allSatisfy(Self.inventory.contains)
+        else { throw ResearchAssessmentError.invalidResponse }
+        return parsed.phones
       }
     }
   #endif

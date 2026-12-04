@@ -81,4 +81,22 @@
       }
     }
   }
+
+  #if targetEnvironment(simulator)
+    @MainActor
+    final class ResearchPhonemeLoopbackTests: XCTestCase {
+      func testPaskettiPreviewRecognizesPublicWAV() async throws {
+        let fixture = try XCTUnwrap(
+          Bundle(for: Self.self).url(
+            forResource: "public-example-bread", withExtension: "wav", subdirectory: "PublicFixture"))
+        let audio = try Data(contentsOf: fixture)
+        do {
+          let phones = try await ResearchPhonemeClient().recognize(audio)
+          XCTAssertEqual(phones, ["B", "R", "EH", "D"])
+        } catch let error as URLError where error.code == .cannotConnectToHost {
+          throw XCTSkip("Start the Pasketti phoneme preview service on the host Mac.")
+        }
+      }
+    }
+  #endif
 #endif

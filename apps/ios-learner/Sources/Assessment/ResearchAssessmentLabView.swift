@@ -2,6 +2,9 @@
   import Accessibility
   import AVFoundation
   import SwiftUI
+  #if targetEnvironment(simulator)
+    import UniformTypeIdentifiers
+  #endif
 
   struct ResearchAssessmentLabView: View {
     @StateObject private var session: ResearchAssessmentSession
@@ -336,4 +339,102 @@
       }
     }
   }
+  #if targetEnvironment(simulator)
+    struct ResearchPhonemeLabView: View {
+      @State private var audio: Data?
+      @State private var pickingFile = false
+      @State private var work: Task<Void, Never>?
+      @State private var status: String?
+      @State private var phones: [String]?
+      private let client = ResearchPhonemeClient()
+
+      var body: some View {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 20) {
+            Text("Phoneme model preview")
+              .font(.system(.largeTitle, design: .serif))
+              .accessibilityAddTraits(.isHeader)
+            Text("Pasketti estimates sounds from a mono 16 kHz PCM16 WAV up to four seconds long. The selected clip is processed on this Mac.")
+              .foregroundStyle(DirectPracticeStyle.muted)
+            PracticeRule()
+            Button(audio == nil ? "Choose WAV" : "Choose another WAV") { pickingFile = true }
+              .frame(minHeight: 44)
+              .disabled(work != nil)
+              .accessibilityIdentifier("cadence.phonemes.choose")
+            Button("Run preview", action: recognize)
+              .buttonStyle(DirectPracticeButtonStyle())
+              .disabled(audio == nil || work != nil)
+              .accessibilityIdentifier("cadence.phonemes.run")
+            if work != nil {
+              ProgressView("Recognizing sounds")
+            }
+            if let status {
+              Text(status).accessibilityIdentifier("cadence.phonemes.status")
+            }
+            if let phones {
+              Text("Estimated sounds")
+                .font(.title3)
+                .accessibilityAddTraits(.isHeader)
+              Text(phones.isEmpty ? "The model returned no sounds." : phones.joined(separator: " · "))
+                .textSelection(.enabled)
+                .accessibilityIdentifier("cadence.phonemes.result")
+              Text("This experimental sound sequence has no pronunciation score.")
+                .font(.footnote)
+                .foregroundStyle(DirectPracticeStyle.muted)
+            }
+          }
+          .padding(24)
+          .frame(maxWidth: 560, alignment: .leading)
+          .frame(maxWidth: .infinity)
+        }
+        .foregroundStyle(DirectPracticeStyle.ink)
+        .background(DirectPracticeStyle.canvas.ignoresSafeArea())
+        .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.wav], onCompletion: pick)
+        .onDisappear {
+          work?.cancel()
+          work = nil
+          audio = nil
+          phones = nil
+          status = nil
+        }
+      }
+
+      private func pick(_ result: Result<URL, any Error>) {
+        audio = nil
+        phones = nil
+        do {
+          let url = try result.get()
+          let accessed = url.startAccessingSecurityScopedResource()
+          defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+          let handle = try FileHandle(forReadingFrom: url)
+          defer { try? handle.close() }
+          guard let bytes = try handle.read(upToCount: ResearchPhonemeClient.audioLimit + 1),
+            bytes.count > 44, bytes.count <= ResearchPhonemeClient.audioLimit
+          else { throw ResearchAssessmentError.invalidRecording }
+          audio = bytes
+          status = "WAV selected."
+        } catch {
+          status = "Choose a WAV file of up to four seconds."
+        }
+      }
+
+      private func recognize() {
+        guard let audio, work == nil else { return }
+        status = nil
+        phones = nil
+        work = Task {
+          do {
+            let result = try await client.recognize(audio)
+            try Task.checkCancellation()
+            phones = result
+          } catch ResearchAssessmentError.invalidRecording {
+            if !Task.isCancelled { status = "Choose a non-silent, mono 16 kHz PCM16 WAV." }
+          } catch {
+            if !Task.isCancelled { status = "Start the Pasketti preview service on this Mac, then try again." }
+          }
+          if !Task.isCancelled { work = nil }
+        }
+      }
+    }
+  #endif
 #endif

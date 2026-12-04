@@ -147,6 +147,30 @@ atomic and request complete file protection in a backup-excluded directory.
 Unreadable data stays intact until explicit clearing; failed saves offer an
 explicit retry. Participation counts do not measure speech improvement.
 
+## Phoneme model preview
+
+In the ordinary Debug simulator build, open **Today → About → Phoneme model
+preview**. Choose a permitted mono 16 kHz PCM16 WAV up to four seconds long.
+**Run preview** sends the file to the Mac loopback service and displays the
+estimated ARPAbet sequence from the December Pasketti checkpoint and three
+locally trained temporal heads. The service reads the WAV into memory.
+The preview is a research tool for inspecting estimated sounds.
+
+From the repository root, start the offline preview service with the local
+research environment and evaluated checkpoint lock.
+
+```sh
+model=work/model-improvement-20261201/pasketti
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=research/audio-head \
+  work/model-improvement-20261130/.venv/bin/python -B -m child_ctc_transfer.demo_service \
+  "$model/adaptation/run-v1/checkpoint-lock.json" --pasketti-model "$model/model"
+```
+
+The service binds to `127.0.0.1:8796`, uses two CPU threads, and processes one
+request at a time. The lock and checkpoint weights are local research
+artifacts. Stop the service with Ctrl-C after use.
+[Development evaluation](../../work/model-improvement-20261201/pasketti/adaptation/RESULTS.md)
+
 ## Research services and clinician mode
 
 Research labs require explicit processing opt-in and the separately configured
