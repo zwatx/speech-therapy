@@ -67,6 +67,10 @@ nonisolated struct SoundProgress: Equatable, Sendable {
   var recentClear: Int { recent.filter { $0 == .correct }.count }
   var recentHeard: Int { recent.count }
 
+  /// Share of the `recent` heard tries that were clear, or nil before any heard try. Rings
+  /// beside `summary` use this, so the ring and its words describe the same tries.
+  var recentClearRate: Double? { recentHeard == 0 ? nil : Double(recentClear) / Double(recentHeard) }
+
   /// A short, honest line to sit beside the `recent` marks.
   var summary: String {
     if recentClear > 0 { return "\(recentClear) of \(recentHeard) clear" }
