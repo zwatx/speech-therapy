@@ -142,10 +142,13 @@ struct LipCheckTests {
     poses[.rest] = frames([.mouthPucker: 0.1], from: 0, to: 1)
     poses[.round] = frames([.mouthPucker: 0.3], from: 0, to: 1)
     poses[.open] = frames([.jawOpen: 0.02], from: 0, to: 1)  // not really done: ignored
-    let calibration = try #require(MouthCalibration.from(poses: poses))
+    var previous = MouthCalibration.uncalibrated
+    previous.ranges[.jawOpen] = .init(rest: 0.13, max: 0.72)
+    #expect(MouthCalibration.from(poses: [.rest: poses[.rest]!], previous: previous) == nil)
+    let calibration = try #require(MouthCalibration.from(poses: poses, previous: previous))
     let rounding = try #require(calibration.ranges[.rounding])
     #expect(abs(rounding.rest - 0.1) < 1e-6 && abs(rounding.max - 0.3) < 1e-6)
-    #expect(calibration.ranges[.jawOpen] == MouthCalibration.uncalibrated.ranges[.jawOpen])
+    #expect(calibration.ranges[.jawOpen] == previous.ranges[.jawOpen])
     let frame = MouthFrame(timestamp: 0, tracked: true, shapes: [.mouthPucker: 0.2])
     #expect(abs(calibration.normalized(.rounding, frame) - 0.5) < 1e-6)
     #expect(MouthCalibration.from(poses: [:]) == nil)

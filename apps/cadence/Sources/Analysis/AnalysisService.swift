@@ -24,7 +24,7 @@ nonisolated enum AnalysisEndpoint {
   private static let key = "analysis.baseURL"
 
   static func baseURL(in defaults: UserDefaults = .standard) -> URL {
-    defaults.string(forKey: key).flatMap(URL.init(string:)) ?? defaultBaseURL
+    defaults.string(forKey: key).flatMap(parse) ?? defaultBaseURL
   }
 
   static func setBaseURL(_ url: URL?, in defaults: UserDefaults = .standard) {
@@ -37,22 +37,24 @@ nonisolated enum AnalysisEndpoint {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     let candidate = trimmed.contains("://") ? trimmed : "http://\(trimmed)"
-    guard let url = URL(string: candidate), let scheme = url.scheme?.lowercased(),
-      scheme == "http" || scheme == "https", let host = url.host(), isLocal(host)
-    else { return nil }
+    guard let parts = URLComponents(string: candidate),
+      ["http", "https"].contains(parts.scheme?.lowercased() ?? ""),
+      parts.user == nil, parts.password == nil, let host = parts.percentEncodedHost,
+      isLocal(host), let url = parts.url else { return nil }
     return url
   }
 
-  /// Loopback, private IPv4 ranges, link-local, and mDNS (.local) names.
   static func isLocal(_ host: String) -> Bool {
-    let host = host.lowercased()
-    if host == "localhost" || host.hasSuffix(".local") || host == "::1" || host == "[::1]" {
-      return true
+    if ["localhost", "::1", "[::1]"].contains(host.lowercased()) { return true }
+    let labels = host.split(separator: ".", omittingEmptySubsequences: false)
+    guard labels.count == 4 else { return false }
+    var parts: [Int] = []
+    for label in labels {
+      guard let value = UInt8(label), String(value) == label else { return false }
+      parts.append(Int(value))
     }
-    let parts = host.split(separator: ".").compactMap { Int($0) }
-    guard parts.count == 4, parts.allSatisfy({ (0...255).contains($0) }) else { return false }
     switch (parts[0], parts[1]) {
-    case (127, _), (10, _), (192, 168), (169, 254): return true
+    case (127, _), (10, _), (192, 168): return true
     case (172, let b): return (16...31).contains(b)
     default: return false
     }
@@ -112,7 +114,7 @@ nonisolated struct HTTPAnalysisService: AnalysisService {
   }
 
   private func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-    do { return try await session.data(for: request) } catch {
+    do { return try await session.data(for: request, delegate: RejectRedirects()) } catch {
       throw AnalysisError.unreachable
     }
   }
@@ -123,5 +125,15 @@ nonisolated struct HTTPAnalysisService: AnalysisService {
       let body = try? JSONDecoder().decode(ServiceErrorBody.self, from: data)
       throw AnalysisError.service(status: http.statusCode, code: body?.error)
     }
+  }
+}
+
+
+nonisolated final class RejectRedirects: NSObject, URLSessionTaskDelegate {
+  func urlSession(_ session: URLSession, task: URLSessionTask,
+    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+    completionHandler: @escaping @Sendable (URLRequest?) -> Void
+  ) {
+    completionHandler(nil)
   }
 }

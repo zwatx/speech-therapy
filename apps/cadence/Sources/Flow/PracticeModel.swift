@@ -52,11 +52,11 @@ final class PracticeModel {
     return FeedbackCopy(outcome: result.outcome, word: word, variant: session.triesUsed)
   }
 
-  func startRecording() async {
+  func startRecording(mirrorEnabled: () -> Bool = { false }) async {
     guard let word else { return }
     result = nil
     app.speaker.stop()
-    _ = await tryController.start(soundID: word.soundID, age: app.profile?.age)
+    _ = await tryController.start(soundID: word.soundID, age: app.profile?.age, mirrorEnabled: mirrorEnabled)
   }
 
   func stopRecording() async {
@@ -90,7 +90,7 @@ final class PracticeModel {
 
   /// Ends a recording that was interrupted (call, Siri, leaving the app). It never counts.
   func interrupt() {
-    if tryController.phase == .recording { tryController.cancel() }
+    if tryController.awaitingPermission || tryController.phase == .recording { tryController.cancel() }
   }
 
   /// Same word, one more go: back to the ready state, so the child can listen first.
@@ -101,6 +101,7 @@ final class PracticeModel {
 
   func finish() {
     tryController.reset()
+    app.faceTracker.stop()
     stage = .finished
   }
 
@@ -195,7 +196,7 @@ final class SoundCheckModel {
 
   /// Ends a recording that was interrupted. It never counts.
   func interrupt() {
-    if tryController.phase == .recording { tryController.cancel() }
+    if tryController.awaitingPermission || tryController.phase == .recording { tryController.cancel() }
   }
 
   /// Whether closing now would throw away words already said.

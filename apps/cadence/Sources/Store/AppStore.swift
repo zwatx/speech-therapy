@@ -7,11 +7,24 @@ import OSLog
 final class AppStore {
   private(set) var data: AppData
   private let fileURL: URL?
+  private let dataDirectory: URL?
   private let log = Logger(subsystem: "com.cadence.speechtherapy.app", category: "store")
 
   /// `fileURL` nil keeps everything in memory (previews and tests).
-  init(fileURL: URL?) {
+  init(fileURL: URL?, dataDirectory: URL? = nil) {
     self.fileURL = fileURL
+    self.dataDirectory = dataDirectory
+    if let dataDirectory {
+      do {
+        try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        try Self.excludeFromBackup(dataDirectory)
+        for url in try FileManager.default.contentsOfDirectory(at: dataDirectory, includingPropertiesForKeys: nil) {
+          try Self.excludeFromBackup(url)
+        }
+      } catch {
+        log.error("Could not protect practice data: \(error.localizedDescription)")
+      }
+    }
     if let fileURL, let stored = try? Data(contentsOf: fileURL) {
       do {
         let decoder = JSONDecoder()
@@ -31,8 +44,7 @@ final class AppStore {
 
   static func live() -> AppStore {
     let directory = URL.applicationSupportDirectory.appending(path: "Cadence", directoryHint: .isDirectory)
-    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    return AppStore(fileURL: directory.appending(path: "cadence.json"))
+    return AppStore(fileURL: directory.appending(path: "cadence.json"), dataDirectory: directory)
   }
 
   static func inMemory(_ data: AppData = AppData()) -> AppStore {
@@ -67,10 +79,25 @@ final class AppStore {
 
   func removeFocus(_ soundID: String) { update { $0.focusSounds.removeAll { $0 == soundID } } }
 
-  func eraseEverything() {
-    update { $0 = AppData() }
-    RecordingFiles.removeAll()
-    if let fileURL { try? FileManager.default.removeItem(at: fileURL.appendingPathExtension("unreadable")) }
+  func eraseEverything(recordings: URL = RecordingFiles.directory) throws {
+    try RecordingFiles.removeIfPresent(recordings)
+    if let dataDirectory {
+      try RecordingFiles.removeIfPresent(dataDirectory)
+    } else if let fileURL {
+      try RecordingFiles.removeIfPresent(fileURL.appendingPathExtension("unreadable"))
+      try RecordingFiles.removeIfPresent(fileURL)
+    }
+    data = AppData()
+  }
+
+  private static func excludeFromBackup(_ url: URL) throws {
+    var target = url
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try target.setResourceValues(values)
+    target.removeAllCachedResourceValues()
+    guard try target.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    else { throw CocoaError(.fileWriteUnknown) }
   }
 
   private func save() {
@@ -79,7 +106,12 @@ final class AppStore {
       let encoder = JSONEncoder()
       encoder.dateEncodingStrategy = .iso8601
       encoder.outputFormatting = [.sortedKeys]
+      if let dataDirectory {
+        try FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        try Self.excludeFromBackup(dataDirectory)
+      }
       try encoder.encode(data).write(to: fileURL, options: [.atomic, .completeFileProtection])
+      if dataDirectory != nil { try Self.excludeFromBackup(fileURL) }
     } catch {
       log.error("Could not save practice data: \(error.localizedDescription, privacy: .public)")
     }

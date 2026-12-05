@@ -51,6 +51,7 @@ struct SettingsView: View {
   @State private var age: Int?
   @State private var showingDeveloper = false
   @State private var confirmErase = false
+  @State private var eraseFailed = false
   @State private var erased = false
 
   var body: some View {
@@ -142,13 +143,18 @@ struct SettingsView: View {
         "Erase all practice data?", isPresented: $confirmErase, titleVisibility: .visible
       ) {
         Button("Erase everything", role: .destructive) {
-          erased = true
-          app.store.eraseEverything()
-          dismiss()
+          do {
+            try app.store.eraseEverything()
+            erased = true
+            dismiss()
+          } catch {
+            eraseFailed = true
+          }
         }
       } message: {
         Text("This removes the profile, sound checks and every saved try from this iPhone.")
       }
+      .alert("Couldn’t erase all practice data. Please try again.", isPresented: $eraseFailed) {}
       .onAppear {
         name = app.profile?.name ?? ""
         age = app.profile?.age
@@ -244,7 +250,7 @@ struct DeveloperSettingsView: View {
         Text("Feedback service")
       } footer: {
         if invalid {
-          Text("Use an address on this iPhone or your local network, like 192.168.1.20:8765 or my-mac.local:8765.")
+          Text("Use an address on this iPhone or your local network, like 192.168.1.20:8765.")
             .foregroundStyle(Theme.accent)
         }
       }

@@ -57,6 +57,19 @@ struct HTTPServiceTests {
     try Data("RIFF....WAVE".utf8).write(to: audio)
   }
 
+  @Test func redirectDelegateRejectsBodyPreservingRedirect() async throws {
+    let local = AnalysisEndpoint.defaultBaseURL
+    let destination = URLRequest(url: URL(string: "https://example.org")!)
+    let response = try #require(HTTPURLResponse(url: local, statusCode: 307, httpVersion: nil,
+      headerFields: ["Location": destination.url!.absoluteString]))
+    let redirect: URLRequest? = await withCheckedContinuation { continuation in
+      RejectRedirects().urlSession(service.session,
+        task: service.session.dataTask(with: local), willPerformHTTPRedirection: response,
+        newRequest: destination) { continuation.resume(returning: $0) }
+    }
+    #expect(redirect == nil)
+  }
+
   @Test func postsMultipartAndDecodes() async throws {
     StubProtocol.reply.withLock {
       $0 = .init(status: 200, body: ContractTests.response(verdict: "substitution"))

@@ -44,9 +44,8 @@ struct MirrorPanel: View {
       .accessibilityValue(message ?? "Showing your face")
 
       MouthIndicator(frame: tracker.latest, calibration: calibration)
-        .onChange(of: scenePhase) { _, phase in
-          // The tracker stops in the background; bring the mirror back when we return.
-          if phase == .active, tracker.state == .off { Task { await tracker.start() } }
+        .task(id: scenePhase == .background) {
+          if scenePhase != .background { await tracker.start() }
         }
 
       Text(lookLine)

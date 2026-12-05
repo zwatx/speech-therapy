@@ -83,7 +83,7 @@ private struct PracticeWordScreen: View {
     .sheet(isPresented: $showingHow) {
       NavigationStack {
         ScrollView {
-          HowItsMadeView(soundID: soundID).padding(Theme.gutter)
+          HowItsMadeView(soundID: soundID, word: model.word).padding(Theme.gutter)
         }
         .background(Theme.paper)
         .navigationTitle("How to make \(model.sound?.name ?? "it")")
@@ -109,12 +109,20 @@ private struct PracticeWordScreen: View {
     }
     // A call, Siri or leaving the app ends a recording; it never counts as a try.
     .onChange(of: scenePhase) { _, phase in
-      if phase != .active { model.interrupt() }
+      if phase == .background { playback.stop() }
+      if phase == .background || (phase == .inactive && tryController.phase == .recording) { model.interrupt() }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
-      _ in model.interrupt()
+      _ in
+      playback.stop()
+      model.interrupt()
     }
-    .onDisappear { playback.stop() }
+    .onDisappear {
+      mirrorOn = false
+      model.interrupt()
+      app.faceTracker.stop()
+      playback.stop()
+    }
     .alert("Cadence needs the microphone", isPresented: micAlert) {
       Button("Open Settings", action: openSettings)
       Button("Not now", role: .cancel) { close() }
@@ -216,19 +224,13 @@ private struct PracticeWordScreen: View {
       && !(tryController.phase == .recording && showsAcousticGuide)
   }
 
-  /// Before a try: how the sound is usually made, small, with the cue in one line.
+  /// Before a try: how the sound is usually made, moving into place, with the word's sounds
+  /// to watch one by one and the cue in one line.
   private var reference: some View {
     let cue = SoundGuides.guide(for: soundID).howTo
     return VStack(spacing: 10) {
-      Button {
-        showingHow = true
-      } label: {
-        MouthDiagram(placement: .forSound(soundID), progress: 1)
-          .frame(height: 150)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("How to make this sound")
+      MouthPlayerView(soundID: soundID, word: model.word)
+        .id(model.word?.text)
       HStack(alignment: .top, spacing: 10) {
         Text(cue)
           .font(.subheadline)
@@ -237,6 +239,7 @@ private struct PracticeWordScreen: View {
           .frame(maxWidth: .infinity, alignment: .leading)
         ReadAloudButton(text: cue, label: "Read how to make it", disabled: tryController.isBusy)
       }
+      .padding(.top, 6)
     }
     .transition(.opacity)
   }
@@ -409,7 +412,7 @@ private struct PracticeWordScreen: View {
         await model.stopRecording()
       } else {
         playback.stop()
-        await model.startRecording()
+        await model.startRecording { mirrorOn }
       }
     }
   }
@@ -427,7 +430,6 @@ private struct PracticeWordScreen: View {
 
   private func startMirror() {
     mirrorOn = true
-    Task { await app.faceTracker.start() }
   }
 
   private func openSettings() {

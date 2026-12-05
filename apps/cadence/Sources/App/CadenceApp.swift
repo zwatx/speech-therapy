@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 @main
@@ -50,7 +51,13 @@ struct RootView: View {
     .task { await app.refreshServiceStatus() }
     .onChange(of: scenePhase) { _, phase in
       if phase == .active { Task { await app.refreshServiceStatus() } }
-      if phase == .background { app.faceTracker.stop() }
+      if phase == .background {
+        app.faceTracker.stop()
+        app.speaker.stop()
+      }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
+      app.speaker.stop()
     }
   }
 }

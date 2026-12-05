@@ -11,7 +11,7 @@ final class PackageAcousticGuide: AcousticGuide {
   private(set) var latestFrame: AcousticFrame?
   private(set) var childAge: Double = 8
 
-  @ObservationIgnored private let analyzer = AcousticGuideAnalyzer()
+  @ObservationIgnored private var analyzer = AcousticGuideAnalyzer()
   @ObservationIgnored private var streamTask: Task<Void, Never>?
 
   static func target(for soundID: String) -> TargetSound? {
@@ -29,6 +29,7 @@ final class PackageAcousticGuide: AcousticGuide {
   func begin(soundID: String, age: Int?) {
     guard let target = Self.target(for: soundID) else { return }
     self.target = target
+    analyzer = AcousticGuideAnalyzer()
     analyzer.targetSound = target
     childAge = Double(age ?? 8)
     analyzer.childAge = childAge
@@ -40,6 +41,7 @@ final class PackageAcousticGuide: AcousticGuide {
       var lastShown = Date.distantPast
       for await frame in stream {
         // Frames arrive about 100 times a second; the screen needs about 30.
+        guard !Task.isCancelled else { return }
         let now = Date.now
         guard now.timeIntervalSince(lastShown) >= 1.0 / 30 else { continue }
         lastShown = now
@@ -56,7 +58,18 @@ final class PackageAcousticGuide: AcousticGuide {
   private nonisolated static func sink(_ analyzer: AcousticGuideAnalyzer)
     -> @Sendable (AVAudioPCMBuffer) -> Void
   {
-    { buffer in _ = analyzer.process(buffer: buffer) }
+    let queue = DispatchQueue(label: "cadence.acoustic-guide")
+    let available = DispatchSemaphore(value: 1)
+    return { buffer in
+      guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0,
+        available.wait(timeout: .now()) == .success else { return }
+      let samples = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+      let rate = buffer.format.sampleRate
+      queue.async {
+        defer { available.signal() }
+        _ = analyzer.process(samples: samples, sampleRate: rate)
+      }
+    }
   }
 
   func end() {

@@ -25,7 +25,7 @@ The app talks to the analysis service in
 `work/cadence-rebuild-20261204/CONTRACT.md` (`POST /v1/analyze`, `GET /v1/health`).
 The default address is `http://127.0.0.1:8765`, which reaches a service on the Mac from the
 simulator. On a phone, long-press the version line in Settings to open the developer screen
-and enter the Mac's local address; only loopback, private-network and `.local` addresses are
+and enter the Mac's local address; only loopback and private IPv4 addresses are
 accepted. When the service can't be reached the app says feedback is off and the child can
 still record and play back; it never shows a made-up result.
 

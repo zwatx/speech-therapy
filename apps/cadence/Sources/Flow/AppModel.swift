@@ -68,7 +68,7 @@ final class AppModel {
       if let fixture = value(after: "-CadenceFixtureAudio").flatMap(FixtureRecorder.resolve) {
         let model = AppModel(
           store: .inMemory(),
-          service: value(after: "-cadence-service-url").flatMap(URL.init(string:)).map {
+          service: value(after: "-cadence-service-url").flatMap(AnalysisEndpoint.parse).map {
             HTTPAnalysisService(baseURL: $0)
           },
           makeRecorder: { FixtureRecorder(fixture: fixture) },
@@ -80,7 +80,7 @@ final class AppModel {
       // Real recorder and HTTP service, but nothing saved: for UI tests of the live paths.
       if arguments.contains("-cadence-memory-store") {
         let url = arguments.firstIndex(of: "-cadence-service-url").flatMap {
-          arguments.indices.contains($0 + 1) ? URL(string: arguments[$0 + 1]) : nil
+          arguments.indices.contains($0 + 1) ? AnalysisEndpoint.parse(arguments[$0 + 1]) : nil
         }
         return AppModel(
           store: .inMemory(),
@@ -90,9 +90,17 @@ final class AppModel {
         let service = PreviewAnalysisService(
           script: arguments.contains("-cadence-ui-test-errors")
             ? UITestScript.errorScript : UITestScript.script)
-        return AppModel(
+        let model = AppModel(
           store: .inMemory(), service: service, makeRecorder: { SilentRecorder() },
           faceTracker: FaceTracker(isSupported: false), acousticGuide: nil)
+        // Straight into practice on one word (`-CadencePracticeSound r -CadencePracticeWord
+        // robe`), for recording the diagram animation.
+        if let soundID = value(after: "-CadencePracticeSound") {
+          model.store.saveProfile(Profile(name: "", age: 8))
+          model.debugFirstWord = value(after: "-CadencePracticeWord")
+          model.cover = .practice(soundID: soundID)
+        }
+        return model
       }
     #endif
     // Anything left from a session that ended abruptly.

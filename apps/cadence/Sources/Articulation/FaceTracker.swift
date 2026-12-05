@@ -22,7 +22,11 @@ final class FaceTracker {
   @ObservationIgnored private var capturing = false
   @ObservationIgnored private var lastPublished: TimeInterval = 0
 
-  init(isSupported: Bool = FaceTracker.deviceSupportsTracking) {
+  private let requestAccess: () async -> Bool
+
+  init(isSupported: Bool = FaceTracker.deviceSupportsTracking,
+    requestAccess: @escaping () async -> Bool = { await AVCaptureDevice.requestAccess(for: .video) }) {
+    self.requestAccess = requestAccess
     self.isSupported = isSupported
   }
 
@@ -39,17 +43,12 @@ final class FaceTracker {
   func start() async {
     guard isSupported, state == .off || state == .denied || state == .interrupted else { return }
     state = .starting
-    let granted: Bool
-    switch AVCaptureDevice.authorizationStatus(for: .video) {
-    case .authorized: granted = true
-    case .notDetermined: granted = await AVCaptureDevice.requestAccess(for: .video)
-    default: granted = false
-    }
+    let granted = await requestAccess()
+    guard !Task.isCancelled, state == .starting else { return }
     guard granted else {
       state = .denied
       return
     }
-    guard state == .starting else { return }  // stopped while asking
     // Never run two camera sessions.
     self.view?.session.pause()
     self.view?.session.delegate = nil

@@ -3,82 +3,20 @@ import SwiftUI
 // Layer 3, "How it's made": a side view of the mouth showing where the lips, teeth and
 // tongue usually go for a sound. Reference drawing, not feedback.
 
-/// Key points of the drawing in a 240 × 200 design space, face toward the left.
-struct MouthGeometry: Equatable {
-  var tip: CGPoint
-  var dorsum: CGPoint
-  var jaw: CGFloat  // how far the jaw has dropped, design units
-  var lipFront: CGFloat  // x of the lips' front edge
-  var upperLipBottom: CGFloat
-  var lowerLipTop: CGFloat
-  var lowerLipBack: CGFloat  // x where the lower lip's inner edge sits
+/// Draws the side view for one pose. `cycle` is a running clock in seconds for the gentle
+/// repeating air and voice marks; nil draws them still (screenshots, Reduce Motion).
+struct MouthDiagram: View {
+  let pose: ArticulatorPose
+  var cycle: Double?
 
-  init(_ p: Placement) {
-    let drop = p.jaw * 26
-    jaw = drop
-    tip =
-      switch p.tip {
-      case .rest: CGPoint(x: 74, y: 110 + drop)
-      case .ridge: CGPoint(x: 80, y: 80)
-      case .nearRidge: CGPoint(x: 78, y: 86)
-      case .betweenTeeth: CGPoint(x: 57, y: 99 + drop * 0.5)
-      case .behindRidge: CGPoint(x: 92, y: 74)
-      case .down: CGPoint(x: 72, y: 114 + drop)
-      case .floating: CGPoint(x: 100, y: 96)
-      }
-    dorsum =
-      switch p.body {
-      case .rest: CGPoint(x: 134, y: 90 + drop * 0.5)
-      case .backUp: CGPoint(x: 164, y: 68)
-      case .middleUp: CGPoint(x: 126, y: 64)
-      case .bunched: CGPoint(x: 140, y: 72)
-      }
-    upperLipBottom = 92
-    lowerLipBack = 60
-    switch p.lips {
-    case .closed:
-      lipFront = 34
-      upperLipBottom = 94
-      lowerLipTop = 94
-    case .rounded:
-      lipFront = 24
-      lowerLipTop = 97 + drop * 0.3
-    case .spread:
-      lipFront = 38
-      lowerLipTop = 95 + drop
-    case .onTeeth:
-      lipFront = 40
-      lowerLipTop = 91
-      lowerLipBack = 64
-    case .relaxed, .open:
-      lipFront = 34
-      lowerLipTop = 96 + drop
-    }
+  init(pose: ArticulatorPose, cycle: Double? = nil) {
+    self.pose = pose
+    self.cycle = cycle
   }
 
-  static func lerp(_ a: MouthGeometry, _ b: MouthGeometry, _ t: CGFloat) -> MouthGeometry {
-    func l(_ x: CGFloat, _ y: CGFloat) -> CGFloat { x + (y - x) * t }
-    func p(_ x: CGPoint, _ y: CGPoint) -> CGPoint { CGPoint(x: l(x.x, y.x), y: l(x.y, y.y)) }
-    var g = a
-    g.tip = p(a.tip, b.tip)
-    g.dorsum = p(a.dorsum, b.dorsum)
-    g.jaw = l(a.jaw, b.jaw)
-    g.lipFront = l(a.lipFront, b.lipFront)
-    g.upperLipBottom = l(a.upperLipBottom, b.upperLipBottom)
-    g.lowerLipTop = l(a.lowerLipTop, b.lowerLipTop)
-    g.lowerLipBack = l(a.lowerLipBack, b.lowerLipBack)
-    return g
-  }
-}
-
-/// Draws the side view, moving from `rest` (progress 0) to the sound's placement (1).
-struct MouthDiagram: View, Animatable {
-  let placement: Placement
-  var progress: Double
-
-  var animatableData: Double {
-    get { progress }
-    set { progress = newValue }
+  /// A still frame part way from rest (0) to the sound's placement (1).
+  init(placement: Placement, progress: Double) {
+    self.init(pose: .lerp(.rest, ArticulatorPose(placement), CGFloat(progress)))
   }
 
   var body: some View {
@@ -86,19 +24,18 @@ struct MouthDiagram: View, Animatable {
       let scale = min(size.width / 240, size.height / 200)
       context.translateBy(x: (size.width - 240 * scale) / 2, y: (size.height - 200 * scale) / 2)
       context.scaleBy(x: scale, y: scale)
-      let g = MouthGeometry.lerp(
-        MouthGeometry(.rest), MouthGeometry(placement), CGFloat(progress))
-      draw(g, in: &context)
+      draw(pose, in: &context)
     }
     .aspectRatio(240 / 200, contentMode: .fit)
   }
 
-  private func draw(_ g: MouthGeometry, in context: inout GraphicsContext) {
+  private func draw(_ g: ArticulatorPose, in context: inout GraphicsContext) {
     let ink = GraphicsContext.Shading.color(Theme.ink)
     let faint = GraphicsContext.Shading.color(Theme.faint)
     let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
     let fine = StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round)
     let j = g.jaw
+    let clock = cycle ?? 0
 
     // Forehead and nose.
     var nose = Path()
@@ -115,14 +52,20 @@ struct MouthDiagram: View, Animatable {
       to: CGPoint(x: 200, y: 54), control1: CGPoint(x: 90, y: 50), control2: CGPoint(x: 160, y: 44))
     context.stroke(nasal, with: faint, style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [2, 4]))
 
-    // Roof of the mouth: ridge behind the teeth, hard palate, soft palate.
+    // Roof of the mouth: ridge behind the teeth, hard palate, and the soft palate (velum),
+    // which lifts against the back of the throat to close the nose, or hangs down to open it.
+    func mix(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
+      CGPoint(x: a.x + (b.x - a.x) * g.velum, y: a.y + (b.y - a.y) * g.velum)
+    }
     var palate = Path()
     palate.move(to: CGPoint(x: 70, y: 80))
     palate.addQuadCurve(to: CGPoint(x: 84, y: 72), control: CGPoint(x: 74, y: 70))
     palate.addCurve(
       to: CGPoint(x: 160, y: 60), control1: CGPoint(x: 104, y: 56), control2: CGPoint(x: 136, y: 52))
     palate.addCurve(
-      to: CGPoint(x: 186, y: 90), control1: CGPoint(x: 176, y: 64), control2: CGPoint(x: 184, y: 76))
+      to: mix(CGPoint(x: 203, y: 70), CGPoint(x: 186, y: 92)),
+      control1: mix(CGPoint(x: 178, y: 62), CGPoint(x: 176, y: 64)),
+      control2: mix(CGPoint(x: 194, y: 62), CGPoint(x: 184, y: 78)))
     context.stroke(palate, with: ink, style: line)
 
     // Back of the throat.
@@ -133,17 +76,13 @@ struct MouthDiagram: View, Animatable {
     context.stroke(back, with: ink, style: line)
 
     // Tongue: filled mass, outlined along its top surface only.
-    let t = g.tip
-    let d = g.dorsum
+    let k = g.tongue
+    let t = k[0]
     var surface = Path()
     surface.move(to: t)
-    surface.addCurve(
-      to: d, control1: CGPoint(x: t.x + 10, y: t.y - 10),
-      control2: CGPoint(x: d.x - 34, y: d.y))
-    surface.addCurve(
-      to: CGPoint(x: 190, y: 140), control1: CGPoint(x: d.x + 26, y: d.y),
-      control2: CGPoint(x: 192, y: 104))
-    surface.addLine(to: CGPoint(x: 190, y: 200))
+    surface.addCurve(to: k[3], control1: k[1], control2: k[2])
+    surface.addCurve(to: k[6], control1: k[4], control2: k[5])
+    surface.addLine(to: CGPoint(x: k[6].x, y: 200))
     var mass = surface
     // Floor of the mouth, just inside the jaw line.
     mass.addLine(to: CGPoint(x: 172, y: 200))
@@ -218,36 +157,71 @@ struct MouthDiagram: View, Animatable {
     chin.addQuadCurve(to: CGPoint(x: 160, y: 200), control: CGPoint(x: 160, y: 184))
     context.stroke(chin, with: ink, style: line)
 
-    // Air and voice, faded in once the sound has formed.
-    let shown = max(0, (progress - 0.6) / 0.4)
-    guard shown > 0 else { return }
-    var marks = context
-    marks.opacity = shown
-    let air = StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4])
-    switch placement.air {
-    case .nose:
+    // Air and voice. With a clock they move gently: air streams drift outward, a stop's
+    // puff repeats, and the voice zigzag travels up the throat.
+    let muted = GraphicsContext.Shading.color(Theme.muted)
+    func air(flow: Double) -> StrokeStyle {
+      StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4], dashPhase: CGFloat(flow))
+    }
+    if g.nasalAir > 0.01 {
+      var marks = context
+      marks.opacity = Double(min(1, g.nasalAir))
+      if cycle != nil {
+        // Air rising through the nose passage.
+        marks.stroke(nasal, with: muted, style: air(flow: clock * 9))
+      }
       for dy in [-5.0, 0, 5] {
         var stream = Path()
         stream.move(to: CGPoint(x: 26, y: 62 + dy * 0.5))
         stream.addLine(to: CGPoint(x: 6, y: 62 + dy * 1.6))
-        marks.stroke(stream, with: .color(Theme.muted), style: air)
-      }
-    case .mouth, .burst:
-      let y = (g.upperLipBottom + g.lowerLipTop) / 2
-      let spread = placement.air == .burst ? 8.0 : 4.0
-      for dy in [-spread, 0, spread] {
-        var stream = Path()
-        stream.move(to: CGPoint(x: g.lipFront - 5, y: y + dy * 0.3))
-        stream.addLine(to: CGPoint(x: g.lipFront - 24, y: y + dy))
-        marks.stroke(stream, with: .color(Theme.muted), style: air)
+        marks.stroke(stream, with: muted, style: air(flow: -clock * 9))
       }
     }
-    if placement.voice {
-      var buzz = Path()
-      buzz.move(to: CGPoint(x: 196, y: 160))
-      for i in 1...6 {
-        buzz.addLine(to: CGPoint(x: i.isMultiple(of: 2) ? 196 : 202, y: 160 + Double(i) * 5))
+    let mouthY = (g.upperLipBottom + g.lowerLipTop) / 2
+    if g.mouthAir > 0.01 {
+      var marks = context
+      marks.opacity = Double(min(1, g.mouthAir))
+      for dy in [-4.0, 0, 4] {
+        var stream = Path()
+        stream.move(to: CGPoint(x: g.lipFront - 5, y: mouthY + dy * 0.3))
+        stream.addLine(to: CGPoint(x: g.lipFront - 24, y: mouthY + dy))
+        marks.stroke(stream, with: muted, style: air(flow: -clock * 9))
       }
+    }
+    if g.burst > 0.01 {
+      // A puff every 1.8 s: out quickly, then fading. Still: drawn at full length.
+      let pulse: Double
+      if cycle != nil {
+        let p = clock.truncatingRemainder(dividingBy: 1.8)
+        pulse = p < 0.25 ? p / 0.25 : max(0, 1 - (p - 0.25) / 0.7)
+      } else {
+        pulse = 1
+      }
+      var marks = context
+      marks.opacity = Double(min(1, g.burst)) * (0.3 + 0.7 * pulse)
+      let reach = 11 + 8 * pulse
+      for dy in [-8.0, 0, 8] {
+        var stream = Path()
+        stream.move(to: CGPoint(x: g.lipFront - 5, y: mouthY + dy * 0.3))
+        stream.addLine(to: CGPoint(x: g.lipFront - 5 - reach, y: mouthY + dy * reach / 19))
+        marks.stroke(stream, with: muted, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+      }
+    }
+    if g.voice > 0.01 {
+      // Triangle wave down the throat; with a clock its phase drifts so it hums.
+      func wave(_ u: Double) -> Double {
+        let f = u - (u / 1).rounded(.down)
+        return f < 0.5 ? -1 + 4 * f : 3 - 4 * f
+      }
+      let phase = cycle.map { $0 * 1.2 } ?? 0
+      var buzz = Path()
+      for step in 0...60 {
+        let y = 160 + Double(step) * 0.5
+        let point = CGPoint(x: 199 + 3 * wave((y - 160) / 10 - phase), y: y)
+        if step == 0 { buzz.move(to: point) } else { buzz.addLine(to: point) }
+      }
+      var marks = context
+      marks.opacity = Double(min(1, g.voice))
       marks.stroke(
         buzz, with: .color(Theme.accent),
         style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
@@ -255,23 +229,18 @@ struct MouthDiagram: View, Animatable {
   }
 }
 
-/// The diagram with its plain-language legend and a replay control.
+/// The animated diagram with its plain-language legend.
 struct HowItsMadeView: View {
   let soundID: String
-  @State private var progress = 0.0
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// The practice word, when there is one, so the mouth can also play the whole word.
+  var word: PracticeWord?
 
   private var guide: SoundGuide { SoundGuides.guide(for: soundID) }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
-      MouthDiagram(placement: .forSound(soundID), progress: progress)
-        .frame(maxWidth: 320)
+      MouthPlayerView(soundID: soundID, word: word, diagramHeight: 220)
         .frame(maxWidth: .infinity)
-        .onTapGesture(perform: play)
-        .accessibilityLabel("Side view of the mouth making this sound")
-        .accessibilityHint("Double-tap to watch it again")
-        .accessibilityAddTraits(.isButton)
 
       Text(guide.howTo)
         .font(.body)
@@ -285,7 +254,6 @@ struct HowItsMadeView: View {
       }
       .font(.subheadline)
     }
-    .onAppear(perform: play)
   }
 
   private func legendRow(_ title: String, _ value: String) -> some View {
@@ -293,15 +261,6 @@ struct HowItsMadeView: View {
       Text(title).foregroundStyle(Theme.muted)
       Text(value).foregroundStyle(Theme.ink)
     }
-  }
-
-  private func play() {
-    if reduceMotion {
-      progress = 1
-      return
-    }
-    progress = 0
-    withAnimation(.spring(duration: 0.9, bounce: 0.1).delay(0.25)) { progress = 1 }
   }
 }
 

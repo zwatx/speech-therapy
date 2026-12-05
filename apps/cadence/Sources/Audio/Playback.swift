@@ -1,28 +1,58 @@
 @preconcurrency import AVFoundation
 import Foundation
 
+/// All audio operations use the same category. Only the final owner deactivates it.
+final class AudioSessionLease {
+  private static var owners = 0
+  private var active = false
+
+  func acquire() throws {
+    guard !active else { return }
+    if Self.owners == 0 {
+      let session = AVAudioSession.sharedInstance()
+      try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
+      try session.setActive(true)
+    }
+    Self.owners += 1
+    active = true
+  }
+
+  func release() {
+    guard active else { return }
+    active = false
+    Self.owners -= 1
+    if Self.owners == 0 {
+      try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+  }
+}
+
 /// Plays back the child's own recording.
 @Observable
 final class Playback {
   private(set) var isPlaying = false
+  private let audio = AudioSessionLease()
   private var player: AVAudioPlayer?
   private var delegate: Delegate?
 
   func play(_ url: URL) {
     stop()
-    try? AVAudioSession.sharedInstance().setCategory(
-      .playAndRecord, mode: .default, options: [.defaultToSpeaker])
-    try? AVAudioSession.sharedInstance().setActive(true)
-    guard let player = try? AVAudioPlayer(contentsOf: url) else { return }
-    let delegate = Delegate { [weak self] in self?.isPlaying = false }
+    guard let player = try? AVAudioPlayer(contentsOf: url),
+      (try? audio.acquire()) != nil else { return }
+    let delegate = Delegate { [weak self, weak player] in
+      guard let self, self.player === player else { return }
+      self.stop()
+    }
     player.delegate = delegate
     self.delegate = delegate
     self.player = player
     isPlaying = player.play()
+    if !isPlaying { stop() }
   }
 
   func stop() {
     player?.stop()
+    audio.release()
     player = nil
     delegate = nil
     isPlaying = false
@@ -31,6 +61,10 @@ final class Playback {
   private final class Delegate: NSObject, AVAudioPlayerDelegate {
     let onFinish: @MainActor () -> Void
     init(onFinish: @escaping @MainActor () -> Void) { self.onFinish = onFinish }
+
+    nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+      Task { @MainActor in onFinish() }
+    }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool)
     {
@@ -44,52 +78,68 @@ final class Playback {
 @Observable
 final class WordSpeaker {
   private(set) var isSpeaking = false
+  /// What was last asked to be spoken, so a view can tell the practice word from a cue.
+  private(set) var spokenText: String?
+  private let audio = AudioSessionLease()
+  private var current: AVSpeechUtterance?
   private let synthesizer = AVSpeechSynthesizer()
   @ObservationIgnored private var delegate: Delegate?
 
   init() {
-    let delegate = Delegate { [weak self] speaking in self?.isSpeaking = speaking }
+    let delegate = Delegate { [weak self] speaking, utterance in
+      guard let self, self.current.map(ObjectIdentifier.init) == utterance else { return }
+      self.isSpeaking = speaking
+      if !speaking {
+        self.current = nil
+        self.audio.release()
+      }
+    }
     self.delegate = delegate
     synthesizer.delegate = delegate
   }
 
   func say(_ text: String) {
-    try? AVAudioSession.sharedInstance().setCategory(
-      .playAndRecord, mode: .default, options: [.defaultToSpeaker])
-    try? AVAudioSession.sharedInstance().setActive(true)
     synthesizer.stopSpeaking(at: .immediate)
+    guard (try? audio.acquire()) != nil else { return }
+    spokenText = text
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
     utterance.rate = 0.42
     utterance.preUtteranceDelay = 0.05
+    current = utterance
     synthesizer.speak(utterance)
   }
 
   func stop() {
     synthesizer.stopSpeaking(at: .immediate)
+    current = nil
+    audio.release()
     isSpeaking = false
   }
 
   private final class Delegate: NSObject, AVSpeechSynthesizerDelegate {
-    let onChange: @MainActor (Bool) -> Void
-    init(onChange: @escaping @MainActor (Bool) -> Void) { self.onChange = onChange }
+    let onChange: @MainActor (Bool, ObjectIdentifier) -> Void
+    init(onChange: @escaping @MainActor (Bool, ObjectIdentifier) -> Void) { self.onChange = onChange }
 
     nonisolated func speechSynthesizer(
       _ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance
     ) {
-      Task { @MainActor in self.onChange(true) }
+      let id = ObjectIdentifier(utterance)
+      Task { @MainActor in self.onChange(true, id) }
     }
 
     nonisolated func speechSynthesizer(
       _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
     ) {
-      Task { @MainActor in self.onChange(false) }
+      let id = ObjectIdentifier(utterance)
+      Task { @MainActor in self.onChange(false, id) }
     }
 
     nonisolated func speechSynthesizer(
       _ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance
     ) {
-      Task { @MainActor in self.onChange(false) }
+      let id = ObjectIdentifier(utterance)
+      Task { @MainActor in self.onChange(false, id) }
     }
   }
 }

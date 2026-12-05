@@ -42,17 +42,21 @@ final class TryController {
     self.acousticGuide = acousticGuide
   }
 
+  private(set) var awaitingPermission = false
+
   var isBusy: Bool { phase == .recording || phase == .listening }
 
   /// Starts recording. Returns false when the microphone isn't available.
-  func start(soundID: String, age: Int?) async -> Bool {
-    guard !isBusy else { return false }
+  func start(soundID: String, age: Int?, mirrorEnabled: () -> Bool = { false }) async -> Bool {
+    guard !awaitingPermission, !isBusy else { return false }
     let id = UUID()
     tryID = id
     discardRecording()
     recordError = false
+    awaitingPermission = true
     let granted = await recorder.requestPermission()
     guard tryID == id, !isBusy else { return false }
+    awaitingPermission = false
     guard granted else {
       micDenied = true
       return false
@@ -68,7 +72,7 @@ final class TryController {
       return false
     }
     reachedTimeLimit = false
-    faceTracker.beginCapture()
+    if mirrorEnabled() { faceTracker.beginCapture() }
     phase = .recording
     startMeter()
     return true
@@ -124,6 +128,7 @@ final class TryController {
   /// Stops any recording and forgets any answer still on its way.
   func cancel() {
     tryID = UUID()
+    awaitingPermission = false
     if phase == .recording {
       stopMeter()
       recorder.cancel()

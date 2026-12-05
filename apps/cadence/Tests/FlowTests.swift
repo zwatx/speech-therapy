@@ -322,6 +322,41 @@ struct StoreTests {
     #expect(FileManager.default.fileExists(atPath: url.appendingPathExtension("unreadable").path()))
   }
 
+  @Test func excludesExistingRecoveryAndAtomicReplacementsFromBackup() throws {
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let url = dir.appending(path: "cadence.json")
+    try Data("corrupt".utf8).write(to: url)
+    let store = AppStore(fileURL: url, dataDirectory: dir)
+    for age in [8, 9] {
+      store.saveProfile(Profile(name: "", age: age))
+      for target in [dir, url, url.appendingPathExtension("unreadable")] {
+        #expect(try target.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+      }
+    }
+    let recordings = dir.appending(path: "attempts")
+    try FileManager.default.createDirectory(at: recordings, withIntermediateDirectories: true)
+    try store.eraseEverything(recordings: recordings)
+    #expect(!FileManager.default.fileExists(atPath: dir.path()))
+    try store.eraseEverything(recordings: recordings)
+    store.saveProfile(Profile(name: "", age: 8))
+    #expect(AppStore(fileURL: url).data.profile?.age == 8)
+  }
+
+  @Test func eraseFailurePreservesProfile() throws {
+    let dir = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let store = AppStore(fileURL: dir.appending(path: "saved"))
+    store.saveProfile(Profile(name: "", age: 9))
+    let loop = dir.appending(path: "cycle")
+    try FileManager.default.createSymbolicLink(at: loop, withDestinationURL: loop)
+    #expect(throws: (any Error).self) { try store.eraseEverything(recordings: loop.appending(path: "attempts")) }
+    #expect(store.data.profile?.age == 9)
+    #expect(AppStore(fileURL: dir.appending(path: "saved")).data.profile?.age == 9)
+  }
+
   @Test func profileDisplayName() {
     #expect(Profile(name: "  ", age: 8).displayName == nil)
     #expect(Profile(name: " Leo ", age: 8).displayName == "Leo")
@@ -445,4 +480,44 @@ struct PracticeModelTests {
     #expect(model.stage == .serviceDown)
     #expect(app.store.data.attempts.isEmpty)
   }
+}
+
+@MainActor
+private final class PendingRecorder: Recorder {
+  var permission: CheckedContinuation<Bool, Never>?
+  var started = false
+  func requestPermission() async -> Bool {
+    await withCheckedContinuation { permission = $0 }
+  }
+  func start(bufferSink: AudioBufferSink?) throws { started = true }
+  func stop() -> Recording? { nil }
+  func cancel() {}
+  func live() -> LiveAudio { LiveAudio(level: 0) }
+}
+
+@Test @MainActor func interruptInvalidatesPendingMicrophoneStart() async {
+  let recorder = PendingRecorder()
+  let app = AppModel(store: .inMemory(), makeRecorder: { recorder })
+  let model = PracticeModel(app: app, soundID: "r")
+  let start = Task { await model.startRecording() }
+  while recorder.permission == nil { await Task.yield() }
+  model.interrupt()
+  recorder.permission?.resume(returning: true)
+  await start.value
+  #expect(!recorder.started)
+  #expect(model.tryController.phase == .idle)
+}
+
+@Test @MainActor func finishingPracticeStopsPendingCameraStart() async {
+  let gate = PendingRecorder()
+  let tracker = FaceTracker(isSupported: true) { await gate.requestPermission() }
+  let app = AppModel(store: .inMemory(), faceTracker: tracker)
+  let model = PracticeModel(app: app, soundID: "r")
+  let start = Task { await tracker.start() }
+  while gate.permission == nil { await Task.yield() }
+  model.finish()
+  #expect(tracker.state == .off)
+  gate.permission?.resume(returning: false)
+  await start.value
+  #expect(tracker.state == .off)
 }

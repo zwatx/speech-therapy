@@ -152,12 +152,21 @@ struct ContractTests {
   @Test func endpointParsingAllowsOnlyLocalAddresses() {
     #expect(AnalysisEndpoint.parse("192.168.1.20:8765")?.absoluteString == "http://192.168.1.20:8765")
     #expect(AnalysisEndpoint.parse("http://127.0.0.1:8765")?.host() == "127.0.0.1")
-    #expect(AnalysisEndpoint.parse("http://zachs-mac.local:8765") != nil)
+    #expect(AnalysisEndpoint.parse("http://zachs-mac.local:8765") == nil)
     #expect(AnalysisEndpoint.parse("172.20.0.5:8765") != nil)
     #expect(AnalysisEndpoint.parse("https://example.com/v1") == nil)
     #expect(AnalysisEndpoint.parse("8.8.8.8:8765") == nil)
     #expect(AnalysisEndpoint.parse("172.32.0.1") == nil)
     #expect(AnalysisEndpoint.parse("ftp://127.0.0.1") == nil)
+    for host in ["10.foo.0.0.1", "10.0.0.1.example.com", "192..168.1.1", "127.1",
+      "0177.0.0.1", "2130706433", "169.254.1.2", "10.0.0.1@evil.test", "localhost.evil.test"] {
+      #expect(AnalysisEndpoint.parse(host) == nil)
+    }
+    #expect(AnalysisEndpoint.parse("[::1]:8765") != nil)
+    #expect(AnalysisEndpoint.parse("localhost:8765") != nil)
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    AnalysisEndpoint.setBaseURL(URL(string: "http://10.0.0.1.bad.test"), in: defaults)
+    #expect(AnalysisEndpoint.baseURL(in: defaults) == AnalysisEndpoint.defaultBaseURL)
     #expect(AnalysisEndpoint.parse("  ") == nil)
   }
 

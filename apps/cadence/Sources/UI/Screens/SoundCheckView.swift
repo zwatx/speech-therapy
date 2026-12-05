@@ -283,7 +283,7 @@ private struct CheckWordStep: View {
       if case .again(let copy) = stage { Announce.say(copy.spoken) }
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase != .active { model.interrupt() }
+      if phase == .background || (phase == .inactive && tryController.phase == .recording) { model.interrupt() }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in model.interrupt()

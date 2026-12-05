@@ -42,6 +42,11 @@ nonisolated enum RecordingFiles {
   }
 
   /// Attempts are kept only while they can be replayed; clear them when a session ends.
+  static func removeIfPresent(_ url: URL) throws {
+    do { try FileManager.default.removeItem(at: url) }
+    catch let error as CocoaError where error.code == .fileNoSuchFile { }
+  }
+
   static func removeAll() {
     try? FileManager.default.removeItem(at: directory)
   }
@@ -54,6 +59,7 @@ final class MicrophoneRecorder: Recorder {
   /// Hard stop so a forgotten recording can't run on.
   nonisolated static let maxDuration: TimeInterval = 5
 
+  private let audio = AudioSessionLease()
   private let engine = AVAudioEngine()
   private var sink: CaptureSink?
 
@@ -63,9 +69,9 @@ final class MicrophoneRecorder: Recorder {
 
   func start(bufferSink: AudioBufferSink?) throws {
     cancel()
-    let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker])
-    try session.setActive(true)
+    try audio.acquire()
+    var started = false
+    defer { if !started { audio.release() } }
 
     let input = engine.inputNode
     let inputFormat = input.outputFormat(forBus: 0)
@@ -78,8 +84,12 @@ final class MicrophoneRecorder: Recorder {
     // The tap block must not inherit main-actor isolation: it runs on the render thread.
     input.installTap(onBus: 0, bufferSize: 1024, format: inputFormat, block: sink.tapBlock())
     engine.prepare()
-    do { try engine.start() } catch {
+    do {
+      try engine.start()
+      started = true
+    } catch {
       input.removeTap(onBus: 0)
+      if let recording = sink.finish() { try? FileManager.default.removeItem(at: recording.url) }
       self.sink = nil
       throw RecorderError.couldNotStart
     }
@@ -89,16 +99,13 @@ final class MicrophoneRecorder: Recorder {
     guard let sink else { return nil }
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
+    audio.release()
     self.sink = nil
     return sink.finish()
   }
 
   func cancel() {
-    guard let sink else { return }
-    engine.inputNode.removeTap(onBus: 0)
-    engine.stop()
-    self.sink = nil
-    if let recording = sink.finish() { try? FileManager.default.removeItem(at: recording.url) }
+    if let recording = stop() { try? FileManager.default.removeItem(at: recording.url) }
   }
 
   func live() -> LiveAudio { sink?.live() ?? LiveAudio(level: 0) }
@@ -111,6 +118,7 @@ nonisolated final class CaptureSink: @unchecked Sendable {
   private var file: AVAudioFile?
   private let converter: AVAudioConverter
   private let outputFormat: AVAudioFormat
+  private var writeFailed = false
   private var frames: AVAudioFramePosition = 0
   private var startTime: TimeInterval?
   private var level: Float = 0
@@ -176,7 +184,11 @@ nonisolated final class CaptureSink: @unchecked Sendable {
       if startTime == nil, time.isHostTimeValid {
         startTime = AVAudioTime.seconds(forHostTime: time.hostTime)
       }
-      try? file.write(from: converted)
+      do { try file.write(from: converted) } catch {
+        writeFailed = true
+        self.file = nil
+        return
+      }
       frames += AVAudioFramePosition(count)
       level = max(normalized, level * 0.6)
       if Double(frames) / MicrophoneRecorder.sampleRate >= MicrophoneRecorder.maxDuration {
@@ -192,7 +204,7 @@ nonisolated final class CaptureSink: @unchecked Sendable {
   func finish() -> Recording? {
     lock.withLock {
       file = nil  // closes the file
-      guard frames > 0 else {
+      guard !writeFailed, frames > 0 else {
         try? FileManager.default.removeItem(at: url)
         return nil
       }

@@ -35,12 +35,19 @@ nonisolated enum CalibrationPose: String, CaseIterable, Sendable {
 
 nonisolated extension MouthCalibration {
   /// Rest is the median during the rest pose; max is the 90th percentile during the pose
-  /// that stretches each feature. Features without enough frames keep the default range.
-  static func from(poses: [CalibrationPose: [MouthFrame]], date: Date = .now) -> MouthCalibration?
+  /// that stretches each feature. Features without enough frames keep their previous range.
+  static func from(poses: [CalibrationPose: [MouthFrame]], date: Date = .now,
+    previous: MouthCalibration = .uncalibrated) -> MouthCalibration? {
+    measurement(poses: poses, previous: previous, date: date)?.calibration
+  }
+
+  static func measurement(poses: [CalibrationPose: [MouthFrame]], previous: MouthCalibration,
+    date: Date = .now) -> (calibration: MouthCalibration, count: Int)?
   {
     let rest = (poses[.rest] ?? []).filter(\.tracked)
     guard rest.count >= 10 else { return nil }
-    var ranges = MouthCalibration.uncalibrated.ranges
+    var ranges = previous.ranges
+    var count = 0
     for pose in CalibrationPose.allCases {
       guard let feature = pose.feature else { continue }
       let frames = (poses[pose] ?? []).filter(\.tracked)
@@ -49,9 +56,10 @@ nonisolated extension MouthCalibration {
       let peak = percentile(frames.map(feature.raw), 0.9)
       // Ignore a pose the child didn't really do.
       guard peak - restValue > 0.05 else { continue }
+      count += 1
       ranges[feature] = Range(rest: restValue, max: peak)
     }
-    return MouthCalibration(ranges: ranges, date: date)
+    return count > 0 ? (MouthCalibration(ranges: ranges, date: date), count) : nil
   }
 
   static func percentile(_ values: [Double], _ p: Double) -> Double {
@@ -67,6 +75,7 @@ struct CalibrationView: View {
   @Environment(AppModel.self) private var app
   @State private var poseIndex: Int?
   @State private var collected: [CalibrationPose: [MouthFrame]] = [:]
+  @State private var partial = false
   @State private var finished: Bool?
   @State private var runTask: Task<Void, Never>?
   @Environment(\.scenePhase) private var scenePhase
@@ -108,7 +117,7 @@ struct CalibrationView: View {
           .id(poseIndex)
           .transition(.opacity)
         } else if let finished {
-          Text(finished ? "All set. The mirror now uses your child’s own range." : "We couldn’t see clearly. Try again in good light, face to the camera.")
+          Text(finished ? (partial ? "We updated the poses we could see clearly." : "All set. The mirror now uses your child’s own range.") : "We couldn’t see clearly. Try again in good light, face to the camera.")
             .font(.title3)
             .multilineTextAlignment(.center)
         } else {
@@ -195,8 +204,9 @@ struct CalibrationView: View {
         collected[pose] = tracker.endCapture(audioStart: nil)?.frames ?? []
       }
       poseIndex = nil
-      if let calibration = MouthCalibration.from(poses: collected) {
-        app.store.update { $0.mouthCalibration = calibration }
+      if let result = MouthCalibration.measurement(poses: collected, previous: app.store.data.mouthCalibration ?? .uncalibrated) {
+        partial = result.count < MouthFeature.allCases.count
+        app.store.update { $0.mouthCalibration = result.calibration }
         finished = true
       } else {
         finished = false
