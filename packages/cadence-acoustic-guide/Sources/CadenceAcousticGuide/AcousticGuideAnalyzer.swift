@@ -103,7 +103,11 @@ public final class AcousticGuideAnalyzer: Sendable {
             prominenceSmoother.reset()
         }
 
-        mutating func ensurePipeline(for sampleRate: Double) -> Pipeline {
+        mutating func ensurePipeline(for sampleRate: Double) -> Pipeline? {
+            // Validate here so initialization, mutations and decoded configurations agree.
+            guard config.frameDuration.isFinite, config.frameDuration > 0,
+                  config.hopDuration > 0, config.hopDuration <= config.frameDuration,
+                  config.frameDuration * sampleRate <= 65_536 else { return nil }
             if let existing = pipeline, abs(existing.sampleRate - sampleRate) < 0.5 {
                 return existing
             }
@@ -249,7 +253,9 @@ public final class AcousticGuideAnalyzer: Sendable {
             (@Sendable (AcousticFrame) -> Void)?,
             [AsyncStream<AcousticFrame>.Continuation]
         ) = mutex.withLock { state in
-            var pipeline = state.ensurePipeline(for: sampleRate)
+            guard var pipeline = state.ensurePipeline(for: sampleRate) else {
+                return ([], state.onFrame, Array(state.continuations.values))
+            }
             state.sampleBuffer.append(contentsOf: samples)
 
             var produced: [AcousticFrame] = []
@@ -261,7 +267,7 @@ public final class AcousticGuideAnalyzer: Sendable {
                 let frameCenterSample = state.totalSamplesConsumed + frameLen / 2
                 let timestamp = Double(frameCenterSample) / sampleRate
 
-                let frame = state.sampleBuffer.withUnsafeBufferPointer { buf -> AcousticFrame in
+                let frame = state.sampleBuffer.withUnsafeBufferPointer { buf -> AcousticFrame? in
                     let frameSlice = UnsafeBufferPointer(
                         start: buf.baseAddress?.advanced(by: startOffset),
                         count: frameLen
@@ -274,7 +280,7 @@ public final class AcousticGuideAnalyzer: Sendable {
                     )
                 }
 
-                produced.append(frame)
+                if let frame { produced.append(frame) }
                 state.readOffset += hopLen
                 state.totalSamplesConsumed += hopLen
             }
@@ -284,7 +290,7 @@ public final class AcousticGuideAnalyzer: Sendable {
 
             // Compact prefix lazily to keep memory bounded without O(n) per hop
             if state.readOffset >= 4_096 && state.readOffset * 2 >= state.sampleBuffer.count {
-                state.sampleBuffer.removeFirst(state.readOffset)
+                state.sampleBuffer.removeFirst(min(state.readOffset, state.sampleBuffer.count))
                 state.readOffset = 0
             }
 
@@ -376,7 +382,7 @@ public final class AcousticGuideAnalyzer: Sendable {
         timestamp: Double,
         pipeline: inout Pipeline,
         state: inout State
-    ) -> AcousticFrame {
+    ) -> AcousticFrame? {
         let config = state.config
         let thresholds = config.thresholds
 
@@ -385,6 +391,7 @@ public final class AcousticGuideAnalyzer: Sendable {
         if let base = frame.baseAddress, !frame.isEmpty {
             vDSP_rmsqv(base, 1, &rms, vDSP_Length(frame.count))
         }
+        guard rms.isFinite, frame.allSatisfy({ $0.isFinite }) else { return nil }
         let dbFS: Float = 20.0 * log10(max(rms, 1e-7))
 
         let activeSilenceThreshold = config.targetSound.usesFormants
@@ -434,17 +441,26 @@ public final class AcousticGuideAnalyzer: Sendable {
         // 2. Native-rate spectral analysis (2–10 kHz fricative band + energy ratios)
         let spectral = pipeline.fricativeAnalyzer.analyze(frame: frame)
 
+        guard spectral.centroidHz?.isFinite != false,
+              spectral.peakHz?.isFinite != false,
+              spectral.peakProminenceDB?.isFinite != false,
+              spectral.fricativeBandEnergyRatio.isFinite,
+              spectral.lowBandEnergyRatio.isFinite,
+              spectral.lowToMidFlatness.isFinite else { return nil }
+
         // 3. Downsampled vocal-tract frame for voicing + LPC formant estimation
         let lpcFrame = pipeline.resampler.resample(frame)
         var lpcRMS: Float = 0
         if !lpcFrame.isEmpty {
             vDSP_rmsqv(lpcFrame, 1, &lpcRMS, vDSP_Length(lpcFrame.count))
         }
+        guard lpcRMS.isFinite else { return nil }
         // Reject purely high-frequency fricative noise whose attenuated low-pass tail could look narrowband.
         let hasVocalTractEnergy = (lpcRMS >= config.silenceThresholdRMS)
             && (lpcRMS >= rms * 0.25)
             && (spectral.fricativeBandEnergyRatio < 0.85)
         let voicingStrength = hasVocalTractEnergy ? pipeline.lpcTracker.voicingStrength(for: lpcFrame) : 0.0
+        guard voicingStrength.isFinite else { return nil }
         let isVoiced = hasVocalTractEnergy && (
             voicingStrength >= config.voicingAutocorrelationThreshold
             || (spectral.lowToMidFlatness < 0.10 && spectral.lowBandEnergyRatio > 0.30)

@@ -9,6 +9,31 @@ import AVFAudio
 @Suite("CadenceAcousticGuide")
 struct AcousticGuideTests {
 
+    @Test("Invalid framing yields no frames and a corrected configuration resumes")
+    func invalidFraming() {
+        let analyzer = AcousticGuideAnalyzer()
+        let samples = [Float](repeating: 0, count: 5_000)
+        for (frame, hop) in [(0.028, 1.0), (0.028, 0), (.nan, 0.01),
+                             (.infinity, 0.01), (0.028, .nan), (0, 0.01), (10, 0.01)] {
+            analyzer.configuration = AcousticGuideConfiguration(frameDuration: frame, hopDuration: hop)
+            #expect(analyzer.process(samples: samples, sampleRate: 16_000).isEmpty)
+        }
+        analyzer.configuration = .init()
+        #expect(!analyzer.process(samples: samples, sampleRate: 16_000).isEmpty)
+    }
+
+    @Test("Nonfinite and overflowing PCM frames are dropped and finite frames resume")
+    func nonfinitePCM() {
+        for sample: Float in [.nan, .infinity, -.infinity, .greatestFiniteMagnitude] {
+            let analyzer = AcousticGuideAnalyzer()
+            let invalid = [Float](repeating: sample, count: 448)
+            #expect(analyzer.process(samples: invalid, sampleRate: 16_000).isEmpty)
+            let frames = analyzer.process(samples: [Float](repeating: 0, count: 1_600), sampleRate: 16_000)
+            #expect(!frames.isEmpty)
+            #expect(frames.allSatisfy { $0.isSilent && $0.rms == 0 && $0.decibelsFS.isFinite })
+        }
+    }
+
     // MARK: - Helpers
 
     private func median(_ values: [Double]) -> Double {
