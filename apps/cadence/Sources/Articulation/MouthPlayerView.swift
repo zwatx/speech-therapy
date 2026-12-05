@@ -43,8 +43,10 @@ struct MouthPlayerView: View {
     }
     .onChange(of: reduceMotion) { _, on in player?.setReduceMotion(on) }
     .onChange(of: app.speaker.isSpeaking) { _, speaking in
-      // Only the practice word, not a read-aloud cue.
-      if speaking, let word, app.speaker.spokenText == word.text { player?.followSpeech() }
+      // Only the practice word, not a read-aloud cue; Watch keeps its own slower walk-through.
+      if speaking, let word, app.speaker.spokenText == word.text, player?.activity != .watching {
+        player?.followSpeech()
+      }
     }
   }
 
@@ -100,19 +102,33 @@ struct MouthPlayerView: View {
     -> some View
   {
     let active = player.step(at: date)
-    HStack(spacing: 14) {
+    VStack(spacing: 12) {
       if reduceMotion {
-        stepButton("chevron.left", "Previous sound", enabled: player.canStep(by: -1, now: date)) {
-          player.step(by: -1)
-        }
-        letters(articulation, active: active)
-        stepButton("chevron.right", "Next sound", enabled: player.canStep(by: 1, now: date)) {
-          player.step(by: 1)
+        HStack(spacing: 14) {
+          stepButton("chevron.left", "Previous sound", enabled: player.canStep(by: -1, now: date)) {
+            player.step(by: -1)
+          }
+          letters(articulation, active: active)
+          stepButton("chevron.right", "Next sound", enabled: player.canStep(by: 1, now: date)) {
+            player.step(by: 1)
+          }
         }
       } else {
+        letters(articulation, active: active)
         let playing = player.isPlayingWord(at: date) && player.activity == .watching
         Button {
-          if playing { player.stop() } else { player.watch() }
+          if playing {
+            player.stop()
+            app.speaker.stop()
+          } else {
+            // Watch says each sound as the mouth reaches it, then the whole word.
+            player.watch()
+            let said = app.speaker.soundOut(
+              articulation.word.text, phones: articulation.steps.map(\.phone),
+              starts: articulation.stepStarts(pace: .slow),
+              blendAt: articulation.playLength(pace: .slow))
+            if !said { app.speaker.say(articulation.word.text, slow: true) }
+          }
         } label: {
           // Both labels take space so the letters beside it don't shift when it toggles.
           ZStack {
@@ -125,7 +141,6 @@ struct MouthPlayerView: View {
         .buttonStyle(PillButtonStyle(active: playing))
         .accessibilityLabel(playing ? "Stop" : "Watch the mouth say \(articulation.word.text)")
         .accessibilityIdentifier("diagram.watch")
-        letters(articulation, active: active)
       }
     }
     .frame(maxWidth: .infinity)
@@ -134,7 +149,7 @@ struct MouthPlayerView: View {
   @ViewBuilder
   private func letters(_ articulation: WordArticulation, active: Int?) -> some View {
     if let segments = articulation.letters {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
         ForEach(Array(Self.groups(segments).enumerated()), id: \.offset) { _, group in
           letterGroup(group, articulation, active: active)
         }
@@ -172,9 +187,11 @@ struct MouthPlayerView: View {
       player?.show(step: first)
     } label: {
       Text(attributed)
-        .font(.serif(.title))
-        .padding(.horizontal, 4)
-        .frame(minWidth: 30, minHeight: 44)
+        .font(.serif(text.count > 8 ? .title2 : .title))
+        .lineLimit(1)
+        .fixedSize()
+        .padding(.horizontal, 3)
+        .frame(minWidth: 26, minHeight: 44)
         .overlay(alignment: .bottom) {
           Capsule()
             .fill(isTarget ? Theme.accent : Theme.ink)

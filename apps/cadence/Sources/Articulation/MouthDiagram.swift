@@ -238,29 +238,56 @@ struct HowItsMadeView: View {
   private var guide: SoundGuide { SoundGuides.guide(for: soundID) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      MouthPlayerView(soundID: soundID, word: word, diagramHeight: 220)
+    VStack(alignment: .leading, spacing: 22) {
+      MouthPlayerView(soundID: soundID, word: word, diagramHeight: 210)
         .frame(maxWidth: .infinity)
 
       Text(guide.howTo)
-        .font(.body)
+        .font(.serif(.title3))
         .foregroundStyle(Theme.ink)
         .fixedSize(horizontal: false, vertical: true)
 
-      Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 8) {
-        legendRow("Lips", guide.lips)
-        legendRow("Tongue", guide.tongue)
-        legendRow("Voice", guide.air)
+      VStack(spacing: 0) {
+        if !guide.lips.isEmpty {
+          step("Lips", guide.lips) {
+            LipsView(live: LipShape.target(for: soundID)).frame(width: 52, height: 28)
+          }
+        }
+        if !guide.tongue.isEmpty {
+          step("Tongue", guide.tongue) { symbol("mouth") }
+        }
+        if !guide.air.isEmpty {
+          step("Voice", guide.air) { symbol(guide.voice == .on ? "waveform" : "wind") }
+        }
       }
-      .font(.subheadline)
     }
   }
 
-  private func legendRow(_ title: String, _ value: String) -> some View {
-    GridRow {
-      Text(title).foregroundStyle(Theme.muted)
-      Text(value).foregroundStyle(Theme.ink)
+  /// One placement part: a small picture, its name, and a few words.
+  private func step<Graphic: View>(
+    _ title: String, _ value: String, @ViewBuilder graphic: () -> Graphic
+  ) -> some View {
+    HStack(alignment: .center, spacing: 14) {
+      graphic()
+        .frame(width: 56, height: 36)
+        .background(Theme.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(.footnote).foregroundStyle(Theme.muted)
+        Text(value).font(.body).foregroundStyle(Theme.ink)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 0)
     }
+    .padding(.vertical, 10)
+    .ruled()
+    .accessibilityElement(children: .combine)
+  }
+
+  private func symbol(_ name: String) -> some View {
+    Image(systemName: name)
+      .font(.system(size: 18, weight: .medium))
+      .foregroundStyle(Theme.accent)
   }
 }
 
