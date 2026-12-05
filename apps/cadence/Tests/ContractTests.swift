@@ -218,7 +218,7 @@ struct TryOutcomeTests {
     }
     let copy = FeedbackCopy(outcome: outcome, word: rabbit)
     #expect(copy.headline == "I couldn’t hear a clear R that time.")
-    #expect(copy.detail == "That’s OK. Try once more, or go on to the next word.")
+    #expect(copy.detail == "That’s OK. Try once more or go on.")
     // A reminder of how the sound is made, not a correction.
     #expect(copy.tip == SoundGuides.guide(for: "r").howTo)
   }
@@ -242,7 +242,7 @@ struct TryOutcomeTests {
   @Test func wordMismatchCopyDoesNotBlameTheChild() {
     let copy = FeedbackCopy(outcome: .differentWord, word: rabbit)
     #expect(copy.headline == "I couldn’t match that to “rabbit.”")
-    #expect(copy.detail == "Let’s try again. Tap Hear it to listen first.")
+    #expect(copy.detail == "Listen first, then try again.")
     #expect(copy.tip == nil)
   }
 
@@ -307,7 +307,7 @@ struct TryOutcomeTests {
     #expect(feedback.heardPhone == nil && feedback.pattern == nil)
     let copy = FeedbackCopy(outcome: outcome, word: rabbit)
     #expect(copy.headline == "Let’s try the R again.")
-    #expect(copy.detail == "Listen to Hear it, then have another go.")
+    #expect(copy.detail == "Listen first, then have another go.")
     #expect(copy.tip == SoundGuides.guide(for: "r").howTo)
     #expect(!copy.spoken.contains("sounded like"))
     #expect(Spelling.namedRespelling(of: rabbit, verdict: .substitution, heardPhone: nil, pattern: nil) == nil)

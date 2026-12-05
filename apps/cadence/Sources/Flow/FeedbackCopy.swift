@@ -34,7 +34,7 @@ nonisolated struct FeedbackCopy: Equatable, Sendable {
         }
       } else {
         headline = "Let’s try the \(name) again."
-        detail = "Listen to Hear it, then have another go."
+        detail = "Listen first, then have another go."
       }
       tip = SoundGuides.tip(
         for: word.soundID, verdict: feedback.verdict, pattern: feedback.pattern,
@@ -45,7 +45,7 @@ nonisolated struct FeedbackCopy: Equatable, Sendable {
       // and for some that are. It says what the listener couldn't do, never that the child
       // was wrong, and offers the usual cue as a reminder rather than a correction.
       headline = "I couldn’t hear a clear \(name) that time."
-      detail = "That’s OK. Try once more, or go on to the next word."
+      detail = "That’s OK. Try once more or go on."
       tip = SoundGuides.guide(for: word.soundID).howTo
 
     case .notCaught(let reason):
@@ -57,24 +57,24 @@ nonisolated struct FeedbackCopy: Equatable, Sendable {
       // Children who are still working on a sound are matched less often, so this must
       // never sound like "you said the wrong word".
       headline = "I couldn’t match that to “\(word.text).”"
-      detail = "Let’s try again. Tap Hear it to listen first."
+      detail = "Listen first, then try again."
       tip = nil
 
     case .noFeedback:
       headline = "Feedback is off right now."
-      detail = "Play it back and listen. Does it sound like the example?"
+      detail = "Play it back and compare it with the example."
       tip = nil
     }
   }
 
   static func retryAdvice(_ reason: QualityReason) -> String {
     switch reason {
-    case .noSpeech: "Tap the button, say the word, then tap again."
-    case .tooQuiet: "That was a little quiet. Hold the phone closer and say it again."
-    case .clipped: "That was a bit loud. Hold the phone a little farther away."
-    case .tooShort: "Say the whole word before you tap stop."
-    case .tooLong: "Tap stop right after you say the word."
-    case .noisy: "It’s a bit noisy here. Try somewhere quieter."
+    case .noSpeech: "Say the word while the microphone is on."
+    case .tooQuiet: "A little quiet. Hold the phone closer."
+    case .clipped: "A bit loud. Hold the phone farther away."
+    case .tooShort: "Say the whole word before you stop."
+    case .tooLong: "Stop right after the word."
+    case .noisy: "It’s noisy here. Try somewhere quieter."
     case .other: "Let’s try that one again."
     }
   }
@@ -120,6 +120,15 @@ nonisolated enum CheckCopy {
     case .clear:
       return "Clear in “\(item.word)”"
     }
+  }
+
+  /// A compact line for the sound check card: "Dec 4 · 8 clear, 4 not yet".
+  static func shortSummary(_ check: SoundCheckRecord) -> String {
+    let date = check.date.formatted(.dateTime.month(.abbreviated).day())
+    let clear = check.clearItems.count
+    let notYet = check.notYetClear.count
+    let found = notYet == 0 ? "all clear" : "\(clear) clear, \(notYet) not yet"
+    return "\(date) · \(found)"
   }
 
   /// The line under "Sound check" on Home.
