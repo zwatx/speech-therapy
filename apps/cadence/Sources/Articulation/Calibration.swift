@@ -99,7 +99,7 @@ struct CalibrationView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Theme.gutter)
 
-      FaceCameraView(tracker: tracker)
+      FaceCameraView(view: tracker.view)
         .frame(height: 280)
         .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .padding(.horizontal, Theme.gutter)
