@@ -3,43 +3,49 @@
 **Speech practice for children ages 6–12, built for iPhone.** A 12-word sound check picks sounds to work on, and a real child phone-recognition model scores each practice try through a local analysis service. Cadence is for practice, not diagnosis, and does not replace a speech-language pathologist.
 
 <p align="center">
-  <img src="docs/media/cadence/home.png" width="200" alt="Cadence home screen showing Maya's next R practice session, active sounds, and recent sound check summary">
+  <img src="docs/media/cadence/home.png" width="200" alt="Today tab greeting Maya with the R sound up next, a Start practice button, tries this week, and her three practice sounds">
   &nbsp;
-  <img src="docs/media/cadence/check-results.png" width="200" alt="Sound check results showing 8 of 12 sounds clear and a Not clear yet list suggesting TH, R, and L">
+  <img src="docs/media/cadence/check-results.png" width="200" alt="Sound check results ring showing 8 of 12 sounds clear, the clear sounds as letters, and a Not clear yet list">
   &nbsp;
-  <img src="docs/media/cadence/practice-how-its-made.png" width="200" alt="Practice screen for the word robe with a side-view mouth diagram and tongue placement cue for R">
+  <img src="docs/media/cadence/practice-how-its-made.png" width="200" alt="Practice screen for the word thick with the side-view mouth diagram, a Hear it button, a waveform, and the hold-to-talk microphone">
   &nbsp;
-  <img src="docs/media/cadence/practice-clear.png" width="200" alt="Practice feedback for the word bread celebrating a clear R with replay and next word buttons">
+  <img src="docs/media/cadence/practice-clear.png" width="200" alt="Practice feedback for the word thought saying That TH was clear, with replay and Next word buttons">
 </p>
 
 ## How it works
 
-Built in SwiftUI (Swift 6, iOS 18+, XcodeGen) at [`apps/cadence`](apps/cadence/README.md). No account or clinician setup is required.
+Built in SwiftUI (Swift 6, iOS 26+, XcodeGen) at [`apps/cadence`](apps/cadence/README.md). No account or clinician setup is required.
 
-- **Setup and sound check.** Enter an optional name and age (6–12), then read 12 words covering `k g f v s z sh ch j l r th`. Results show how many sounds came through clearly alongside a "Not clear yet" list, suggest up to 3 sounds to practice, and let a grown-up adjust the selection.
-- **Practice sessions.** Sessions run 10 tries per sound and end with a word-by-word summary. The library has 892 words across 24 consonant groups and 2,398 sound-position entries.
+- **Setup and sound check.** Four short pages ask for an optional name and an age (6–12), then the child reads 12 words covering `k g f v s z sh ch j l r th`. Results show how many sounds came through clearly alongside a "Not clear yet" list, suggest up to 3 sounds to practice, and let a grown-up adjust the selection.
+- **Practice sessions.** Hold the microphone to say each word; a live waveform shows the voice. Sessions run 10 tries per sound and end with a word-by-word summary. Today, Sounds, Progress, and Settings tabs hold the rest. The library has 892 words across 24 consonant groups and 2,398 sound-position entries.
 - **Mouth help in three layers.**
   - *How it's made:* side-view articulation diagrams for all 24 sounds.
-  - *Lips and jaw mirror:* optional ARKit TrueDepth blend-shape mirror (jaw open, lip rounding, lip closure, spread, lower-lip tuck), calibrated per child and qualitative only. Needs a TrueDepth iPhone.
+  - *Lips and jaw mirror:* optional TrueDepth face camera beside a front view of the lips, with the sound's target lip shape drawn as a dashed outline under the child's own (ARKit blend shapes, calibrated per child, qualitative only). Needs a TrueDepth iPhone.
   - *Live acoustic guide:* real-time visual bar while recording for R, S, SH, and TH from [`packages/cadence-acoustic-guide`](packages/cadence-acoustic-guide/README.md) (F3 for R; spectral peak for S and SH).
 - **Positive-only feedback.** Each target sound comes back "clear" (celebrated) or "not clear yet" (neutral, such as *"I couldn't hear a clear R that time. That's OK…"*). The app never tells a child they said a word wrong. Wrong-word or noisy recordings ask for another try.
 
 ## More screens
 
 <p align="center">
-  <img src="docs/media/cadence/sound-check-word.png" width="200" alt="Sound check word prompt for key, 1 of 12, with Hear it and record buttons">
+  <img src="docs/media/cadence/practice-mirror.png" width="200" alt="Practice mirror with the face camera beside a front view of the lips, where the target lip shape is a dashed outline under the child's own lips">
   &nbsp;
-  <img src="docs/media/cadence/practice-live-guide.png" width="200" alt="Recording the word sun with the live S acoustic guide bar active">
+  <img src="docs/media/cadence/sound-check-word.png" width="200" alt="Sound check word prompt for key, 1 of 12, with Hear it and the hold-to-talk microphone">
   &nbsp;
-  <img src="docs/media/cadence/practice-not-clear.png" width="200" alt="Neutral Not clear yet feedback for the word theater with a TH tongue-tip cue">
+  <img src="docs/media/cadence/practice-not-clear.png" width="200" alt="Neutral feedback for the word thick: I couldn't hear a clear TH that time">
+</p>
+
+<p align="center">
+  <img src="docs/media/cadence/sounds.png" width="200" alt="Sounds tab with the child's sounds on top and every sound grouped by where it's made">
+  &nbsp;
+  <img src="docs/media/cadence/progress.png" width="200" alt="Progress tab with totals, a five-week practice calendar, and recent tries by sound">
+  &nbsp;
+  <img src="docs/media/cadence/sound-detail.png" width="200" alt="R sound page with the side-view mouth diagram and the target lip shape from the front">
 </p>
 
 <p align="center">
   <img src="docs/media/cadence/session-summary.png" width="200" alt="Session summary after 10 TH tries showing 7 clear and 3 not clear yet">
   &nbsp;
-  <img src="docs/media/cadence/sound-detail.png" width="200" alt="R sound detail screen with side-view mouth diagram and lips, tongue, and voice cues">
-  &nbsp;
-  <img src="docs/media/cadence/home-dark.png" width="200" alt="Cadence home screen in dark mode">
+  <img src="docs/media/cadence/home-dark.png" width="200" alt="Today tab in dark mode">
 </p>
 
 ## Speech model and API
