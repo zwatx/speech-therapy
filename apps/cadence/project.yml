@@ -3,7 +3,7 @@ name: Cadence
 options:
   bundleIdPrefix: com.cadence.speechtherapy
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "26.0"
   groupSortPosition: top
 
 packages:
