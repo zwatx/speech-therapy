@@ -4,7 +4,7 @@ This new module evaluates explicitly supplied terminal predictions and listener
 votes. It loads no model, performs no inference or fitting, and discovers no corpus
 files. It is preparation for a new study; it is not a study declaration, outcome
 rating join, independent numerical audit or prediction lock. No reserved data was
-used in its verification. See the [preparation draft](../../../docs/consumer-assessment/r-confirmatory-preparation.md).
+used in its verification. See the preparation draft (`docs/consumer-assessment/r-confirmatory-preparation.md`, local only).
 
 From the repository root:
 

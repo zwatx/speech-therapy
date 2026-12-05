@@ -87,4 +87,4 @@ The implementation verification recorded 61 focused checks passing with warnings
 
 The next research work follows the existing controlled content/reference handoff: qualified review of task and content, documented recording permissions and participant/household linkage, authenticated independent reviewer access, and prospective validation in the declared app-domain population. Those capabilities and authorizations remain separate prerequisites for actual-data use. The mobile effort stays paused and the sealed study stays untouched.
 
-See the [dated engineering record](../../docs/consumer-assessment/assessment-validation-workbench-20261004.md) and [existing annotation/content handoff](../../docs/consumer-assessment/annotation-data-preparation.md) for the relationship to prior preparation work.
+See the dated engineering record (`docs/consumer-assessment/assessment-validation-workbench-20261004.md`, local only) and existing annotation/content handoff (`docs/consumer-assessment/annotation-data-preparation.md`, local only) for the relationship to prior preparation work.

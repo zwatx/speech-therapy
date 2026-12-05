@@ -65,7 +65,7 @@ cover the target swap, missing/stale/unhashed context, stale adjudication after
 changed-context original rehashing, strict version dispatch, unchanged v1 semantic
 digests and actual private/exclusive CLI preparation of schema2. A direct generated
 v2 replay also rejects the target swap while preserving original review records.
-The [verification record](../../docs/consumer-assessment/intended-review-context-binding-20261025.md)
+The verification record (`docs/consumer-assessment/intended-review-context-binding-20261025.md`, local only)
 contains the scope and evidence. No actual reviewers, recordings, model calls or
 clinical labels were created. Correspondence hashes do not independently establish
 identity, blinding, chronology, permissions or clinical validity.

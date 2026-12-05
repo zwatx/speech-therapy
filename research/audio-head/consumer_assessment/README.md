@@ -151,7 +151,7 @@ Three calls on the previously permitted 2.58-second fitting fixture took
 RSS on an Apple M3 Max. Background host activity was uncontrolled. These are
 one-fixture Mac engineering observations, not phone performance or clinical
 accuracy. Temporary copies/stages were removed. See the
-[runtime checkpoint](../../../docs/implementation/consumer-assessment-runtime-20261002.md)
+runtime checkpoint (`docs/implementation/consumer-assessment-runtime-20261002.md`, local only)
 for receipts, limitations and the real synthetic native model-loopback check.
 
 The combined bridge and benchmark suite is:
@@ -176,5 +176,5 @@ uncontrolled. N follows the two T calls. These direct-bridge timings exclude the
 native recognizer, HTTP, recording and UI, and provide no machine-cold, exact
 peak-memory, phone-performance or accuracy guarantee. The earlier 45-second
 startup failures remain preserved and were not reproduced here. No additional
-budget or model change was made. See the [current integration report](../../../docs/consumer-assessment/native-guided-model-integration-20261014.md#fresh-worker-runtime-check-october-15)
+budget or model change was made. See the current integration report (`docs/consumer-assessment/native-guided-model-integration-20261014.md`, local only)
 and local evidence in `work/model-fresh-worker-runtime-20261015/`.
