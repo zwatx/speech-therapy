@@ -122,8 +122,9 @@ struct SoundDetailView: View {
           }
           .accessibilityElement(children: .combine)
         }
-        if p.sessions.filter({ $0.heard > 0 }).count > 1 {
-          SessionChart(sessions: Array(p.sessions.prefix(10).reversed()))
+        let heardSessions = Array(p.sessions.filter { $0.heard > 0 }.prefix(10))
+        if heardSessions.count > 1 {
+          SessionChart(sessions: Array(heardSessions.reversed()))
             .frame(height: 140)
         }
       } else {
@@ -169,7 +170,7 @@ struct SessionChart: View {
     .chartYAxis {
       AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
     }
-    .accessibilityLabel("Clear tries in the last \(sessions.count) sessions")
+    .accessibilityLabel("Clear tries in the last \(sessions.count) sessions with feedback")
   }
 }
 

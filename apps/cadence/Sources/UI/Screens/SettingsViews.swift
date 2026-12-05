@@ -383,7 +383,7 @@ struct AboutView: View {
       }
       Section("Privacy") {
         Label("Practice history stays on this iPhone", systemImage: "lock.iphone")
-        Label("Recordings are deleted after each session", systemImage: "trash.slash")
+        Label("Recordings go only to your feedback service and are deleted from this iPhone after each session", systemImage: "trash.slash")
         Label("Camera images are never saved", systemImage: "camera.metering.none")
       }
       Section {

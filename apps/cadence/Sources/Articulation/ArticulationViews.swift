@@ -51,12 +51,14 @@ struct MirrorPanel: View {
           .contentTransition(.opacity)
       }
       .frame(maxWidth: .infinity)
+      // The lips side is one element; the camera tile's message and Settings button stay
+      // reachable on their own.
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Mirror")
+      .accessibilityValue(status(match: match, tracking: frame != nil))
+      .accessibilityIdentifier("mirror")
     }
     .frame(minHeight: 180)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Mirror")
-    .accessibilityValue(status(match: match, tracking: frame != nil))
-    .accessibilityIdentifier("mirror")
   }
 
   private var cameraTile: some View {

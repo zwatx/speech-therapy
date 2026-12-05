@@ -390,6 +390,11 @@ private struct PracticeWordScreen: View {
 
   private func pressEnd(_ heldFor: TimeInterval?) {
     pressID = nil
+    // Lifted while iOS was still asking for the microphone: never start that recording.
+    if tryController.awaitingPermission {
+      model.interrupt()
+      return
+    }
     guard tryController.phase == .recording else { return }
     if let heldFor, heldFor < 0.35 {
       model.interrupt()
@@ -401,7 +406,7 @@ private struct PracticeWordScreen: View {
 
   private func pressCancel() {
     pressID = nil
-    if tryController.phase == .recording { model.interrupt() }
+    model.interrupt()
   }
 
   private func toggleMirror() {
