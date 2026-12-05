@@ -1,50 +1,116 @@
 # Cadence
 
-**Speech practice for kids ages 6–12, built for iPhone.** A short sound check finds a sound to work on, targeted practice follows, and a recheck closes the loop. It needs no account, clinician, or network connection.
-
-[![Watch the Cadence demo on YouTube](https://img.youtube.com/vi/t8VXjMxVPBw/maxresdefault.jpg)](https://youtu.be/t8VXjMxVPBw)
-
-▶︎ **[Watch the demo](https://youtu.be/t8VXjMxVPBw)**
+**Speech practice for children ages 6–12, built for iPhone.** A 12-word sound check picks sounds to work on, and a real child phone-recognition model scores each practice try through a local analysis service. Cadence is for practice, not diagnosis, and does not replace a speech-language pathologist.
 
 <p align="center">
-  <img src="docs/media/sound-check-light.png" width="260" alt="Cadence sound check for the word boat, in light mode">
-  &nbsp;&nbsp;
-  <img src="docs/media/sound-check-dark.png" width="260" alt="Cadence sound check for the word boat, in dark mode">
+  <img src="docs/media/cadence/home.png" width="200" alt="Cadence home screen showing Maya's next R practice session, active sounds, and recent sound check summary">
+  &nbsp;
+  <img src="docs/media/cadence/check-results.png" width="200" alt="Sound check results showing 8 of 12 sounds clear and a Not clear yet list suggesting TH, R, and L">
+  &nbsp;
+  <img src="docs/media/cadence/practice-how-its-made.png" width="200" alt="Practice screen for the word robe with a side-view mouth diagram and tongue placement cue for R">
+  &nbsp;
+  <img src="docs/media/cadence/practice-clear.png" width="200" alt="Practice feedback for the word bread celebrating a clear R with replay and next word buttons">
 </p>
 
-## What's inside
+## How it works
 
-- **On-device speech.** Whisper runs locally through Core ML for whole-word recognition. Recordings stay in temporary local files and never leave the phone.
-- **TrueDepth face tracking.** ARKit face anchors and blend shapes drive a live mouth-movement preview during practice.
-- **A practice library of 892 words.** It covers 24 consonant groups and 2,398 sound-position entries derived from CMUdict, with beginning, middle, and end browsing.
-- **Child pronunciation research.** A PyTorch pipeline trains rating heads on WavLM and wav2vec 2.0 encoders for ages 6–12, with fixed-seed replication, held-out evaluation, and nonspeech and noise robustness checks.
-- **Visual speech research.** A macOS tool extracts lip geometry with Vision face landmarks for future audio-visual models.
-- **A clinician portal.** A Next.js app handles consent, enrollment, assignments, and evidence review, with Playwright and axe accessibility tests.
+Built in SwiftUI (Swift 6, iOS 18+, XcodeGen) at [`apps/cadence`](apps/cadence/README.md). No account or clinician setup is required.
 
-## Status
+- **Setup and sound check.** Enter an optional name and age (6–12), then read 12 words covering `k g f v s z sh ch j l r th`. Results show how many sounds came through clearly alongside a "Not clear yet" list, suggest up to 3 sounds to practice, and let a grown-up adjust the selection.
+- **Practice sessions.** Sessions run 10 tries per sound and end with a word-by-word summary. The library has 892 words across 24 consonant groups and 2,398 sound-position entries.
+- **Mouth help in three layers.**
+  - *How it's made:* side-view articulation diagrams for all 24 sounds.
+  - *Lips and jaw mirror:* optional ARKit TrueDepth blend-shape mirror (jaw open, lip rounding, lip closure, spread, lower-lip tuck), calibrated per child and qualitative only. Needs a TrueDepth iPhone.
+  - *Live acoustic guide:* real-time visual bar while recording for R, S, SH, and TH from [`packages/cadence-acoustic-guide`](packages/cadence-acoustic-guide/README.md) (F3 for R; spectral peak for S and SH).
+- **Positive-only feedback.** Each target sound comes back "clear" (celebrated) or "not clear yet" (neutral, such as *"I couldn't hear a clear R that time. That's OK…"*). The app never tells a child they said a word wrong. Wrong-word or noisy recordings ask for another try.
 
-This is a prototype, not a diagnostic tool. The demo flow uses **scripted** pronunciation outcomes so it can show the full experience; it doesn't score real recordings. The sound-level models are research candidates, not validated clinical judgments, and Cadence doesn't replace a speech-language pathologist. The [presentation routine](docs/consumer-assessment/cac-presentation-routine-20261025.md) and [model roadmap](docs/model/model-development-roadmap.md) describe the current evidence.
+## More screens
+
+<p align="center">
+  <img src="docs/media/cadence/sound-check-word.png" width="200" alt="Sound check word prompt for key, 1 of 12, with Hear it and record buttons">
+  &nbsp;
+  <img src="docs/media/cadence/practice-live-guide.png" width="200" alt="Recording the word sun with the live S acoustic guide bar active">
+  &nbsp;
+  <img src="docs/media/cadence/practice-not-clear.png" width="200" alt="Neutral Not clear yet feedback for the word theater with a TH tongue-tip cue">
+</p>
+
+<p align="center">
+  <img src="docs/media/cadence/session-summary.png" width="200" alt="Session summary after 10 TH tries showing 7 clear and 3 not clear yet">
+  &nbsp;
+  <img src="docs/media/cadence/sound-detail.png" width="200" alt="R sound detail screen with side-view mouth diagram and lips, tongue, and voice cues">
+  &nbsp;
+  <img src="docs/media/cadence/home-dark.png" width="200" alt="Cadence home screen in dark mode">
+</p>
+
+## Speech model and API
+
+The recognizer in [`research/cadence_model`](research/cadence_model/README.md) starts from the released `drivendata/pasketti-phonetic` model (WavLM-large CTC), replaces its head with 39 ARPAbet phones plus flap, and fine-tunes the full network on JIBO Kids child speech.
+
+Phone error rate on held-out JIBO Kids speakers:
+
+| Condition | Released model | Fine-tuned |
+| --- | ---: | ---: |
+| Quiet | 20.7% | 17.8% |
+| Household noise, 10 dB | 24.7% | 20.1% |
+| Cafeteria noise, 10 dB | 30.9% | 24.9% |
+
+**Scoring and validation.** CTC forced alignment and goodness-of-pronunciation features feed a gradient-boosted scorer with per-class thresholds and an "unsure" abstention. Guards check recording quality, speech presence, and word match:
+
+- **Held-out test (48 children aged 4–5, Preston and Torrington Eaton TalkBank corpora):** "clear" verdicts were right 96.5% of the time. Error verdicts (v3) were right 90% of the time overall, but no sound group met the 85% bar on mostly typical children, so error feedback is turned off in the shipped config following an independent review.
+- **Guards:** wrong-word recordings triggered an error verdict under 1% of the time across four sets; non-speech accepted 0/72.
+- **On-device candidate:** int8 Core ML export is 303 MB and runs in 18 ms on a Mac GPU (not yet measured on iPhone).
+
+**Loopback API.** The local analysis service exposes two HTTP endpoints on `127.0.0.1:8765`:
+
+- `POST /v1/analyze` — multipart form with a WAV recording and JSON metadata (prompted word, ARPAbet pronunciation, target phone indices).
+- `GET /v1/health` — service status check.
+
+## Data
+
+Training and evaluation use non-commercial research datasets: TalkBank (PERCEPT-GFTA, Preston, Torrington Eaton, OCSC, ENNI), UltraSuite (CC BY-NC 4.0), and JIBO Kids. No audio, transcripts, or model weights are stored in this repository, and `work/` is git-ignored.
 
 ## Run it
 
-You need macOS, Xcode, XcodeGen, Node.js, and pnpm.
+You need macOS, Xcode, XcodeGen, and Python for the local model service.
 
-```sh
-pnpm install
-pnpm ios:generate && open apps/ios-learner/CadenceLearner.xcodeproj   # iOS app
-pnpm dev                                                              # clinician portal
-pnpm test                                                             # JS, Swift contract, and iOS tests
-```
+1. **Start the analysis service** from `research/` (requires the local fine-tuned checkpoint and model bundle, which are not checked in):
 
-The scripted demo runs in any iPhone simulator. The face preview needs a TrueDepth device. Whisper weights aren't checked in; see the [iOS guide](apps/ios-learner/README.md).
+   ```sh
+   PYTHONPATH=.:audio-head HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 <python> -m cadence_model.server --port 8765
+   ```
+
+2. **Build and run the iOS app:**
+
+   ```sh
+   cd apps/cadence && xcodegen generate && open Cadence.xcodeproj
+   ```
+
+   Run the `Cadence` scheme on an iPhone simulator. Without the service running, the app shows a "feedback is off" screen and still lets you practice.
+
+3. **Legacy apps** (Node.js and pnpm) — [`apps/ios-learner`](apps/ios-learner/README.md) is the earlier scripted demo with on-device Whisper ([earlier demo video](https://youtu.be/t8VXjMxVPBw)), and [`apps/clinician-web`](apps/clinician-web/README.md) is the research-only Next.js clinician portal:
+
+   ```sh
+   pnpm install
+   pnpm ios:generate && open apps/ios-learner/CadenceLearner.xcodeproj
+   pnpm dev    # clinician portal
+   pnpm test   # JS, Swift contract, and iOS tests
+   ```
 
 ## Layout
 
 | Path | What it is |
 | --- | --- |
-| [`apps/ios-learner`](apps/ios-learner/README.md) | SwiftUI app |
-| [`apps/clinician-web`](apps/clinician-web/README.md) | Next.js clinician portal |
-| [`packages`](packages) | Shared contracts, scoring, persistence, and audio adapters |
-| [`research/audio-head`](research/audio-head/README.md) | Audio model training and evaluation |
-| [`research/visual-speech`](research/visual-speech/README.md) | Lip-geometry tooling |
-| [`docs`](docs) | Architecture, model results, and verification reports |
+| [`apps/cadence`](apps/cadence/README.md) | Current iOS app (SwiftUI, Swift 6, live model feedback) |
+| [`packages/cadence-acoustic-guide`](packages/cadence-acoustic-guide/README.md) | Live acoustic guide Swift package (R, S, SH, TH) |
+| [`research/cadence_model`](research/cadence_model/README.md) | Fine-tuned child phone recognizer, scorer, and loopback API |
+| [`apps/ios-learner`](apps/ios-learner/README.md) | Legacy scripted iOS demo with on-device Whisper |
+| [`apps/clinician-web`](apps/clinician-web/README.md) | Research-only Next.js clinician portal |
+| [`research/audio-head`](research/audio-head/README.md) | Earlier audio-head training and evaluation pipeline |
+| [`research/visual-speech`](research/visual-speech/README.md) | Offline lip-geometry tooling for visual speech research |
+| [`docs`](docs) | Architecture notes, model results, and verification reports |
+
+## What's next
+
+- Turn error feedback back on using single-word recordings from children ages 6–12 (including typically developing children) rated by a speech-language pathologist.
+- Build a vision model for teeth and tongue visibility.
+- Measure the Core ML model on a real iPhone.
