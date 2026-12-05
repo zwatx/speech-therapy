@@ -40,6 +40,15 @@ error-specific word-match threshold (`gates.json` `word_match.threshold_error`).
 `operating_v3.py` (scorer + thresholds), `build_bundle_v3.py`, `p2_eval_model.sh`, `p2_gates.sh`,
 `p2_test.sh` (one-time TEST).
 
+Phase 3 (`work/cadence-rebuild-20261204/phase3/RESULTS.md`; error feedback stays off):
+`speechocean.py` (SpeechOcean762 TRAIN ages 6–12 cut into single-word requests; truth from the five
+accuracy votes), `p3report.py` (SpeechOcean end-to-end tables), `operating_v4.py` (weighted GBDT,
+prevalence-aware thresholds, multi-try session rules), `p3v4report.py`, `unlock_power.py` (sample
+sizes for `phase3/UNLOCK-PROTOCOL.md`). `model/bundle-v4-candidate` is a research candidate, not
+the default. When a scorer has `session_rules`, each target also carries `session_evidence`
+(P(error) ≥ the class's session threshold, with a strong word match); other bundles' responses are
+unchanged.
+
 Then, in another shell, `... -m cadence_model.smoke_test` (uses the public `bread` fixture,
 checks health, a wrong prompt, 44.1 kHz input, silence and two error cases).
 

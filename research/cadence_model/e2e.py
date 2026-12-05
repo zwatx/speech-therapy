@@ -87,7 +87,7 @@ def main():
             o = rows[j]
             cons = [i for i, p in enumerate(o["canonical"]) if p in CONSONANTS]
             i = rng.choice(cons)
-            res = an.analyze(wav(audio[r["id"]]), {"pronunciation": o["canonical"],
+            res = an.analyze(wav(audio[r["id"]]), {"word": " ".join(o["words"]), "pronunciation": o["canonical"],
                                                    "targets": [{"index": i, "phone": o["canonical"][i]}]})
             wrong.append(res["targets"][0]["verdict"])
     report["jibo_dev"] = {"clips": len(rows), **summarize(items)}
@@ -122,7 +122,7 @@ def main():
             named[v["pattern"]].append({"secondary": s, "label": r["label"]})
         if j is not None:
             o = ssd[j]
-            res = an.analyze(wav(x), {"pronunciation": o["pron"],
+            res = an.analyze(wav(x), {"word": o["word"], "pronunciation": o["pron"],
                                       "targets": [{"index": o["target_index"], "phone": o["target_phone"]}]})
             wrong.append(res["targets"][0]["verdict"])
     for k, v in per_class.items():
