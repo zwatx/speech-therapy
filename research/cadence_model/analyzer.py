@@ -22,13 +22,27 @@ class RequestError(ValueError):
         self.code, self.status = code, status
 
 
-def read_wav(payload):
+SUPPORTED_RATES = {8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000}
+MAX_AUDIO_SECONDS = 120
+MAX_PHONES = 20
+
+
+def read_wav(payload, max_duration):
     if len(payload) > 20_000_000:
-        raise RequestError("audio_too_large", "Audio must be under 20 MB", 413)
+        raise RequestError("audio_too_large", "Audio must be under 20 MB")
     try:
         rate, x = wavfile.read(io.BytesIO(payload))
     except Exception as e:  # scipy raises ValueError / various on bad headers
         raise RequestError("invalid_audio", f"Could not read WAV: {e}")
+    if rate not in SUPPORTED_RATES:
+        raise RequestError("invalid_audio", "Unsupported sample rate")
+    if x.ndim != 1 and not (x.ndim == 2 and x.shape[1] == 2):
+        raise RequestError("invalid_audio", "Expected mono or stereo WAV")
+    if not 0 < len(x) <= rate * MAX_AUDIO_SECONDS:
+        raise RequestError("invalid_audio", "Invalid recording frame count")
+    # Match the rounded duration of scipy's ceil(n * up / down) output.
+    frames = (len(x) * 16000 + rate - 1) // rate
+    duration = round(frames / 16000, 3)
     if x.dtype == np.int16:
         x = x.astype(np.float32) / 32768
     elif x.dtype == np.int32:
@@ -39,48 +53,61 @@ def read_wav(payload):
         x = x.astype(np.float32)
     else:
         raise RequestError("invalid_audio", f"Unsupported WAV sample type {x.dtype}")
+    if duration > max_duration:
+        if not np.isfinite(x).all():
+            raise RequestError("invalid_audio", "WAV contains non-finite samples")
+        return None, duration
     if x.ndim == 2:
         x = x.mean(1)
-    if not len(x):
-        raise RequestError("invalid_audio", "WAV has no samples")
     if not np.isfinite(x).all():
         raise RequestError("invalid_audio", "WAV contains non-finite samples")
     if rate != 16000:
         g = math.gcd(int(rate), 16000)
         x = resample_poly(x, 16000 // g, int(rate) // g).astype(np.float32)
-    return x
+        if not np.isfinite(x).all():
+            raise RequestError("invalid_audio", "WAV exceeds resampling range")
+    return x, duration
 
 
 def parse_request(obj):
     if not isinstance(obj, dict):
         raise RequestError("invalid_request", "request must be a JSON object")
+    word = obj.get("word")
+    if not isinstance(word, str) or not 1 <= len(word) <= 128 or not word.strip():
+        raise RequestError("invalid_request", "word must contain 1 to 128 characters")
     pron = obj.get("pronunciation")
-    if not isinstance(pron, list) or not pron:
-        raise RequestError("invalid_request", "pronunciation must be a non-empty list of ARPAbet phones")
+    if not isinstance(pron, list) or not 1 <= len(pron) <= MAX_PHONES:
+        raise RequestError("invalid_request", "pronunciation must be a list of 1 to 20 ARPAbet phones")
+    if any(not isinstance(p, str) or len(p) > 8 for p in pron):
+        raise RequestError("invalid_request", "Invalid pronunciation phone")
     try:
-        pron = [normalize_arpabet(str(p)) for p in pron]
+        pron = [normalize_arpabet(p) for p in pron]
     except ValueError as e:
         raise RequestError("invalid_request", str(e))
     if "DX" in pron:
         raise RequestError("invalid_request", "Use T or D instead of DX in pronunciation")
     targets = obj.get("targets")
-    if not isinstance(targets, list) or not targets:
-        raise RequestError("invalid_request", "targets must be a non-empty list of {index, phone}")
+    if not isinstance(targets, list) or not 1 <= len(targets) <= MAX_PHONES:
+        raise RequestError("invalid_request", "targets must be a list of 1 to 20 {index, phone} entries")
     clean = []
     for t in targets:
-        if not isinstance(t, dict) or not isinstance(t.get("index"), int):
+        if not isinstance(t, dict) or type(t.get("index")) is not int:
             raise RequestError("invalid_request", "each target needs an integer index")
         i = t["index"]
         if not 0 <= i < len(pron):
             raise RequestError("invalid_request", f"target index {i} is outside pronunciation")
+        if i in clean:
+            raise RequestError("invalid_request", "target indices must be unique")
+        if not isinstance(t.get("phone"), str) or len(t["phone"]) > 8:
+            raise RequestError("invalid_request", "each target needs a phone")
         try:
-            phone = normalize_arpabet(str(t["phone"])) if "phone" in t else pron[i]
+            phone = normalize_arpabet(t["phone"])
         except ValueError as e:
             raise RequestError("invalid_request", str(e))
         if phone != pron[i]:
             raise RequestError("invalid_request", f"target phone {t['phone']} does not match pronunciation[{i}]")
         clean.append(i)
-    return {"word": str(obj.get("word", "")), "pronunciation": pron, "targets": clean,
+    return {"word": word, "pronunciation": pron, "targets": clean,
             "age": obj.get("age")}
 
 
@@ -122,14 +149,20 @@ class Analyzer:
         """``lp``: optional precomputed log-posteriors for this exact audio (batch evaluation only)."""
         t0 = time.time()
         req = parse_request(request)
-        x = read_wav(payload)
         g = self.gates
+        x, duration = read_wav(payload, g["signal"]["max_duration_s"])
+        if x is None:
+            pron = req["pronunciation"]
+            return {"model_version": self.model_version,
+                    "quality": {"duration_s": duration, "speech_detected": False, "too_quiet": False,
+                                "clipped": False, "snr_db": 0.0, "usable": False, "reason": "too_long"},
+                    "heard": [], "word_match": {"score": 0.0, "matched": False},
+                    "targets": [self.unsure(i, pron) for i in req["targets"]], "overall": "unsure",
+                    "timing_ms": round((time.time() - t0) * 1000)}
         sq = signal_quality(x)
         reason = None
         if sq["duration_s"] < g["signal"]["min_duration_s"]:
             reason = "too_short"
-        elif sq["duration_s"] > g["signal"]["max_duration_s"]:
-            reason = "too_long"
         lp = (lp if lp is not None else self.logprobs(x)) if reason is None else None
         ev = speech_evidence(lp) if lp is not None else {"speech_frames": 0.0, "decoded_phones": 0}
         speech = self.speech_detected(ev, lp) if lp is not None else False
@@ -236,6 +269,18 @@ class Analyzer:
         return None, None
 
     def verdict(self, f, pron, strong_match=True):
+        out = self._verdict(f, pron, strong_match)
+        # v4 candidate only (scorer.json "session_rules"): per-try evidence the app may count toward a
+        # multi-try session decision. Absent for bundles without session rules (v2.1, v3, v3-positive).
+        rules = self.scorer.get("session_rules")
+        if rules is not None:
+            rule = next((r for g, r in rules.items()
+                         if f["phone"] in self.scorer["classes"].get(g, {}).get("phones", [])), None)
+            out["session_evidence"] = (None if rule is None or not strong_match
+                                       else bool(self.p_error(f) >= rule["threshold"]))
+        return out
+
+    def _verdict(self, f, pron, strong_match=True):
         s = self.scorer
         p = self.p_error(f)
         expected = f["phone"]

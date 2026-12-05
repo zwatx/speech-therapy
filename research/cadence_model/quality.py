@@ -20,9 +20,9 @@ HOP = 160
 def frame_rms_db(x):
     if len(x) < FRAME:
         x = np.pad(x, (0, FRAME - len(x)))
-    n = 1 + (len(x) - FRAME) // HOP
-    idx = np.arange(FRAME)[None, :] + HOP * np.arange(n)[:, None]
-    rms = np.sqrt(np.mean(x[idx].astype(np.float64) ** 2, axis=1) + 1e-12)
+    squared = x.astype(np.float64) ** 2
+    frames = np.lib.stride_tricks.sliding_window_view(squared, FRAME)[::HOP]
+    rms = np.sqrt(np.mean(frames, axis=1) + 1e-12)
     return 20 * np.log10(rms + 1e-12)
 
 
