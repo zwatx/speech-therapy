@@ -42,13 +42,23 @@ still record and play back; it never shows a made-up result.
 - `Sources/Content`: the CMUdict word library (892 words, license kept), placement cues for
   all 24 sounds, visible lip targets, diagram placements.
 - `Sources/Store`: one JSON document in Application Support; progress math.
-- `Sources/UI`: theme and screens.
+- `Sources/UI`: native iOS 26 Liquid Glass design. `Theme.swift` (system colors plus one teal
+  brand tint, SF Rounded), `Components/` (glass buttons and cards, the voice waveform, the
+  hold-to-talk microphone), `Screens/` (paged first-run onboarding, a tab bar with Today,
+  Sounds, Progress and Settings, and the full-screen sound check and practice).
+- `Sources/Store/Preferences.swift`: device settings (hold to talk or tap, example voice and
+  speed, saying results aloud). Erasing practice data leaves them alone.
 
 Debug launch arguments: `-cadence-ui-test` (canned answers, silent recorder, in-memory
 store), `-cadence-memory-store` with optional `-cadence-service-url <url>` (real recorder
 and HTTP, nothing saved), `-CadenceFixtureAudio <wav>` with optional
 `-CadencePracticeWord <word>` (a fixed WAV through the real HTTP service, for
-`LiveServiceTests`), `-cadence-light` / `-cadence-dark`.
+`LiveServiceTests`), `-cadence-light` / `-cadence-dark`. UserDefaults arguments such as
+`-cadence.holdToTalk NO` switch the microphone to tap to start and stop.
+
+The deployment target is iOS 26 (Liquid Glass). Example words use the voice chosen in
+Settings, or the most natural English voice installed; Premium voices are downloaded in the
+Settings app under Accessibility › Read & Speak › Voices.
 
 End to end against a running service:
 
