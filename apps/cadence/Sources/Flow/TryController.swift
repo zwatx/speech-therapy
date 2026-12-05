@@ -22,6 +22,8 @@ final class TryController {
 
   private(set) var phase: Phase = .idle
   private(set) var level: Float = 0
+  /// Meter levels for the current or latest recording, about 30 a second, for the waveform.
+  private(set) var levels: [Float] = []
   private(set) var recording: Recording?
   /// True after the microphone permission was refused; the screen shows an alert.
   var micDenied = false
@@ -72,6 +74,7 @@ final class TryController {
       return false
     }
     reachedTimeLimit = false
+    levels = []
     if mirrorEnabled() { faceTracker.beginCapture() }
     phase = .recording
     startMeter()
@@ -133,6 +136,7 @@ final class TryController {
       stopMeter()
       recorder.cancel()
       _ = faceTracker.endCapture(audioStart: nil)
+      levels = []
     }
     phase = .idle
   }
@@ -146,6 +150,7 @@ final class TryController {
   func discardRecording() {
     if let recording { try? FileManager.default.removeItem(at: recording.url) }
     recording = nil
+    levels = []
   }
 
   private func startMeter() {
@@ -155,6 +160,7 @@ final class TryController {
       while !Task.isCancelled {
         guard let self else { return }
         self.level = self.recorder.live().level
+        self.levels.append(self.level)
         if Date.now.timeIntervalSince(started) >= MicrophoneRecorder.maxDuration {
           // The recorder has stopped writing; the screen finishes the try.
           self.reachedTimeLimit = true
