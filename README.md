@@ -21,7 +21,7 @@ Built in SwiftUI (Swift 6, iOS 26+, XcodeGen) at [`apps/cadence`](apps/cadence/R
 - **Mouth help in three layers.**
   - *How it's made:* animated side-view mouth diagrams for all 24 sounds, plus a "Hear it" button.
   - *Lips and jaw mirror:* optional TrueDepth face camera beside a front lip view that draws the child's live lips over a dashed target shape (ARKit blend shapes, per-child calibration, qualitative only; requires a TrueDepth iPhone).
-  - *Live acoustic guide:* real-time bar while recording for R, S, SH, and TH from [`packages/cadence-acoustic-guide`](packages/cadence-acoustic-guide/README.md) (F3 for R; spectral centroid and peak prominence for S and SH; peak prominence for TH).
+  - *Live acoustic guide:* a real-time measure for R, S, SH, and TH from [`packages/cadence-acoustic-guide`](packages/cadence-acoustic-guide/README.md) (F3 for R; spectral centroid and peak prominence for S and SH; peak prominence for TH). It is not shown in the app for now: its Lower/Higher bar confused families during practice.
 - **Positive-only feedback.** Each try returns "clear" or a neutral "not clear yet" (*"I couldn't hear a clear R that time. That's OK…"*). Cadence never tells a child they said a word wrong; noisy or unmatched recordings ask for another try.
 
 ## More screens

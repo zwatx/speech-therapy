@@ -142,7 +142,9 @@ final class FaceTracker {
 
 /// The live camera surface for the mirror.
 struct FaceCameraView: UIViewRepresentable {
-  let tracker: FaceTracker
+  /// The tracker's camera view, passed by value: the tracker creates it when the session
+  /// starts, and a new value is what makes SwiftUI call `updateUIView` to attach it.
+  let view: ARSCNView?
 
   func makeUIView(context: Context) -> UIView {
     let container = UIView()
@@ -155,7 +157,7 @@ struct FaceCameraView: UIViewRepresentable {
   func updateUIView(_ container: UIView, context: Context) { attach(to: container) }
 
   private func attach(to container: UIView) {
-    guard let view = tracker.view, view.superview !== container else { return }
+    guard let view, view.superview !== container else { return }
     container.subviews.forEach { $0.removeFromSuperview() }
     view.frame = container.bounds
     view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

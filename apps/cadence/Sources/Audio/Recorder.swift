@@ -26,6 +26,14 @@ protocol Recorder: AnyObject {
   func stop() -> Recording?
   func cancel()
   func live() -> LiveAudio
+  /// Readies audio while a practice screen is open, so a press starts recording at once.
+  func warmUp()
+  func coolDown()
+}
+
+extension Recorder {
+  func warmUp() {}
+  func coolDown() {}
 }
 
 enum RecorderError: Error {
@@ -60,16 +68,71 @@ final class MicrophoneRecorder: Recorder {
   nonisolated static let maxDuration: TimeInterval = 5
 
   private let audio = AudioSessionLease()
+  /// Held while a practice screen is open, so each press skips activating the session.
+  private let standby = AudioSessionLease()
   private let engine = AVAudioEngine()
   private var sink: CaptureSink?
+  /// Set while the engine runs ahead of a press (a practice screen is open): a press then
+  /// only starts writing, with a short pre-roll, instead of starting the microphone.
+  private var router: InputRouter?
 
   func requestPermission() async -> Bool {
-    await AVAudioApplication.requestRecordPermission()
+    if AVAudioApplication.shared.recordPermission == .granted { return true }
+    return await AVAudioApplication.requestRecordPermission()
+  }
+
+  /// Starts the microphone engine while a practice screen is open, so a press records at
+  /// once. Nothing is written until a press. Skipped until the family has allowed the
+  /// microphone, so this never prompts on its own.
+  func warmUp() {
+    guard AVAudioApplication.shared.recordPermission == .granted, sink == nil else { return }
+    if router != nil, engine.isRunning { return }
+    stopWarmEngine()
+    guard (try? standby.acquire()) != nil else { return }
+    try? AVAudioSession.sharedInstance().setActive(true)
+    let input = engine.inputNode
+    let format = input.outputFormat(forBus: 0)
+    guard format.sampleRate > 0, format.channelCount > 0 else { return }
+    let router = InputRouter(sampleRate: format.sampleRate)
+    input.installTap(onBus: 0, bufferSize: 1024, format: format, block: router.tapBlock())
+    engine.prepare()
+    do {
+      try engine.start()
+      self.router = router
+    } catch {
+      input.removeTap(onBus: 0)
+    }
+  }
+
+  func coolDown() {
+    if sink != nil { cancel() }
+    stopWarmEngine()
+    standby.release()
+  }
+
+  /// Stops an engine left running for presses (also after a call or route change stopped it).
+  private func stopWarmEngine() {
+    guard router != nil else { return }
+    engine.inputNode.removeTap(onBus: 0)
+    engine.stop()
+    router = nil
   }
 
   func start(bufferSink: AudioBufferSink?) throws {
     cancel()
+    // Warm path: the engine is already listening, so just start writing.
+    if let router, engine.isRunning {
+      let format = engine.inputNode.outputFormat(forBus: 0)
+      let sink = try CaptureSink(
+        url: RecordingFiles.newURL(), inputFormat: format, bufferSink: bufferSink)
+      self.sink = sink
+      router.attach(sink)
+      return
+    }
+    stopWarmEngine()
     try audio.acquire()
+    // Cheap when already active; brings the session back after a call or Siri ended it.
+    try? AVAudioSession.sharedInstance().setActive(true)
     var started = false
     defer { if !started { audio.release() } }
 
@@ -97,6 +160,12 @@ final class MicrophoneRecorder: Recorder {
 
   func stop() -> Recording? {
     guard let sink else { return nil }
+    if let router {
+      // Warm path: stop writing; the engine keeps listening for the next press.
+      router.detach()
+      self.sink = nil
+      return sink.finish()
+    }
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
     audio.release()
@@ -109,6 +178,75 @@ final class MicrophoneRecorder: Recorder {
   }
 
   func live() -> LiveAudio { sink?.live() ?? LiveAudio(level: 0) }
+}
+
+/// Sends input buffers to the recording being written, if any. Between presses it keeps the
+/// last quarter second, so a word started just as the finger lands isn't clipped. Runs on the
+/// render thread; all mutable state is guarded by `lock`, and buffers are only ever processed
+/// on the render thread, in order.
+nonisolated final class InputRouter: @unchecked Sendable {
+  private let lock = NSLock()
+  private var sink: CaptureSink?
+  private var preroll: [(AVAudioPCMBuffer, AVAudioTime)] = []
+  private var prerollFrames: AVAudioFrameCount = 0
+  private var flushPreroll = false
+  private let prerollLimit: AVAudioFrameCount
+
+  init(sampleRate: Double) { prerollLimit = AVAudioFrameCount(sampleRate * 0.25) }
+
+  func tapBlock() -> AVAudioNodeTapBlock {
+    { [self] buffer, time in route(buffer, at: time) }
+  }
+
+  func attach(_ sink: CaptureSink) {
+    lock.withLock {
+      self.sink = sink
+      flushPreroll = true
+    }
+  }
+
+  func detach() {
+    lock.withLock { sink = nil }
+  }
+
+  private func route(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime) {
+    let (target, pending): (CaptureSink?, [(AVAudioPCMBuffer, AVAudioTime)]) = lock.withLock {
+      if let sink {
+        let pending = flushPreroll ? preroll : []
+        if flushPreroll {
+          preroll = []
+          prerollFrames = 0
+          flushPreroll = false
+        }
+        return (sink, pending)
+      }
+      // Tap buffers are reused, so keep a copy.
+      if let copy = Self.copy(buffer) {
+        preroll.append((copy, time))
+        prerollFrames += copy.frameLength
+        while let first = preroll.first, prerollFrames - first.0.frameLength >= prerollLimit {
+          prerollFrames -= first.0.frameLength
+          preroll.removeFirst()
+        }
+      }
+      return (nil, [])
+    }
+    guard let target else { return }
+    for (old, oldTime) in pending { target.process(old, at: oldTime) }
+    target.process(buffer, at: time)
+  }
+
+  private static func copy(_ buffer: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+    guard let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength),
+      let source = buffer.floatChannelData, let target = copy.floatChannelData
+    else { return nil }
+    copy.frameLength = buffer.frameLength
+    let bytes = Int(buffer.frameLength) * MemoryLayout<Float>.size * Int(buffer.stride)
+    for channel in 0..<Int(buffer.format.channelCount) {
+      memcpy(target[channel], source[channel], bytes)
+    }
+    return copy
+  }
 }
 
 /// Runs on the audio render thread. All mutable state is guarded by `lock`.

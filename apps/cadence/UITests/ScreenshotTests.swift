@@ -130,6 +130,37 @@ final class ScreenshotTests: XCTestCase {
     shot(app, "25-voice", appearance)
   }
 
+  /// Recording with the mirror on, the tallest practice layout: the live waveform and then
+  /// the answer must sit above the microphone, never behind it.
+  @MainActor func testRecordingFeedbackStaysAboveMicrophone() throws {
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-cadence-ui-test", "-cadence-light", "-cadence.holdToTalk", "NO",
+      "-cadence-simulated-face", "-CadencePracticeSound", "r", "-CadencePracticeWord", "robe",
+    ]
+    app.launch()
+
+    let record = app.buttons["record"]
+    XCTAssertTrue(record.waitForExistence(timeout: 10))
+    app.buttons["Mirror"].tap()
+    XCTAssertTrue(app.otherElements["mirror"].waitForExistence(timeout: 5))
+
+    record.tap()
+    let wave = app.descendants(matching: .any)["waveform"]
+    XCTAssertTrue(wave.waitForExistence(timeout: 5))
+    shot(app, "26-practice-recording", "light")
+    XCTAssertLessThanOrEqual(wave.frame.maxY, record.frame.minY)
+
+    record.tap()
+    let headline = app.staticTexts["feedback.headline"]
+    XCTAssertTrue(headline.waitForExistence(timeout: 10))
+    sleep(1)
+    shot(app, "27-practice-answer-mirror", "light")
+    // A counted try offers Next; one that didn't count (the first canned answer) keeps the mic.
+    let control = app.buttons["next"].exists ? app.buttons["next"] : record
+    XCTAssertLessThanOrEqual(headline.frame.maxY, control.frame.minY)
+  }
+
   @MainActor
   private func shot(_ app: XCUIApplication, _ name: String, _ appearance: String) {
     let attachment = XCTAttachment(screenshot: app.screenshot())
