@@ -7,12 +7,9 @@ struct SoundCheckView: View {
   @State private var model: SoundCheckModel?
 
   var body: some View {
-    Group {
-      if let model {
-        SoundCheckContent(model: model, close: close)
-      } else {
-        Theme.paper.ignoresSafeArea()
-      }
+    ZStack {
+      AmbientBackground(tint: Theme.accent)
+      if let model { SoundCheckContent(model: model, close: close) }
     }
     .onAppear { if model == nil { model = SoundCheckModel(app: app) } }
   }
@@ -99,20 +96,19 @@ private struct HandbackView: View {
   var body: some View {
     VStack(spacing: 0) {
       Spacer()
-      VStack(spacing: 14) {
+      VStack(spacing: 24) {
+        HeroSymbol(systemName: "hands.clap.fill", color: Theme.clear, size: 140)
         Text(name.map { "All done, \($0)!" } ?? "All done!")
-          .font(.system(.largeTitle, design: .serif).weight(.medium))
+          .font(.system(size: 40, weight: .medium, design: .serif))
           .multilineTextAlignment(.center)
           .accessibilityAddTraits(.isHeader)
-        Text("Hand the phone back to a grown-up.")
-          .font(.title3)
+        Label("Hand the phone to a grown-up", systemImage: "arrow.left.arrow.right")
+          .font(.headline)
           .foregroundStyle(Theme.muted)
-          .multilineTextAlignment(.center)
       }
-      .foregroundStyle(Theme.ink)
       .padding(.horizontal, Theme.gutter)
       Spacer()
-      Button("See what we heard", action: next)
+      Button("See results", action: next)
         .buttonStyle(.primary)
         .padding(.horizontal, Theme.gutter)
         .padding(.bottom, 12)
@@ -129,42 +125,31 @@ private struct CheckIntro: View {
   let firstTime: Bool
   let begin: () -> Void
   let close: () -> Void
+  @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(spacing: 0) {
       TopBar(close: close) { EmptyView() }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
+      Spacer()
+      VStack(spacing: 28) {
+        HeroSymbol(systemName: "waveform.badge.magnifyingglass", color: Theme.accent, size: 120)
+        VStack(spacing: 8) {
           Text(firstTime ? "Sound check" : "Check again")
-            .font(.system(.largeTitle, design: .serif).weight(.medium))
+            .font(.system(size: 40, weight: .medium, design: .serif))
             .accessibilityAddTraits(.isHeader)
-            .padding(.top, 24)
-          Text("Hand the phone to \(name ?? "your child").")
-            .font(.title3)
+          Text("Hand the phone to \(name ?? "your child")")
+            .font(.title3.weight(.medium))
             .foregroundStyle(Theme.muted)
-            .padding(.top, 8)
-
-          if firstTime {
-            VStack(alignment: .leading, spacing: 18) {
-              step(1, "Tap the red button.")
-              step(2, "Say the word on the screen.")
-              step(3, "Tap again to stop.")
-            }
-            .padding(.top, 40)
-            Text("Tap Hear it if a word is new. There are no wrong answers here.")
-              .font(.body)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.top, 40)
-          } else {
-            Text("The same twelve words as before, so you can see what has changed.")
-              .font(.body)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.top, 32)
-          }
         }
-        .foregroundStyle(Theme.ink)
-        .padding(.horizontal, Theme.gutter)
+        .multilineTextAlignment(.center)
+        HStack(spacing: 12) {
+          step(holdToTalk ? "hand.tap.fill" : "hand.point.up.left.fill", holdToTalk ? "Hold" : "Tap")
+          step("text.bubble.fill", "Say it")
+          step(holdToTalk ? "hand.raised.fill" : "stop.fill", holdToTalk ? "Let go" : "Tap again")
+        }
       }
+      .padding(.horizontal, Theme.gutter)
+      Spacer()
       Button("Begin", action: begin)
         .buttonStyle(.primary)
         .padding(.horizontal, Theme.gutter)
@@ -174,15 +159,18 @@ private struct CheckIntro: View {
     .page()
   }
 
-  private func step(_ number: Int, _ text: String) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: 16) {
-      Text("\(number)")
-        .font(.serif(.title2))
+  private func step(_ symbol: String, _ text: String) -> some View {
+    VStack(spacing: 10) {
+      Image(systemName: symbol)
+        .font(.title2.weight(.semibold))
         .foregroundStyle(Theme.accent)
-        .frame(minWidth: 24, alignment: .leading)
-        .accessibilityHidden(true)
-      Text(text).font(.title3)
+        .frame(width: 60, height: 60)
+        .background(Circle().fill(Theme.accentWash))
+      Text(text)
+        .font(.subheadline.weight(.semibold))
     }
+    .frame(maxWidth: .infinity)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -190,89 +178,77 @@ private struct CheckWordStep: View {
   @Environment(AppModel.self) private var app
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
   let model: SoundCheckModel
   let close: () -> Void
+  /// Identifies the press that may own the next recording; cleared on release.
+  @State private var pressID: UUID?
+  @State private var hint: String?
 
   private var tryController: TryController { model.tryController }
 
   var body: some View {
     VStack(spacing: 0) {
       TopBar(close: close) {
-        HStack(spacing: 12) {
-          ProgressView(value: model.check.progress)
-            .tint(Theme.ink)
-            .frame(maxWidth: 140)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.check.progress)
-          Text("\(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
-            .font(.subheadline.monospacedDigit())
-            .foregroundStyle(Theme.muted)
-        }
-        .accessibilityElement(children: .combine)
-      }
-      .overlay(alignment: .trailing) {
-        // Far from the record button, so it can't be hit by accident.
-        Button("Skip", action: model.skip)
-          .buttonStyle(QuietButtonStyle(color: Theme.muted))
-          .font(.subheadline)
-          .padding(.trailing, 16)
+        Text("\(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
+          .font(.headline.monospacedDigit())
+          .frame(height: 44)
+          .contentTransition(.numericText())
+          .accessibilityLabel(
+            "Word \(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
+      } trailing: {
+        Button(action: model.skip) { Image(systemName: "forward.fill") }
+          .buttonStyle(.glassIcon)
           .disabled(tryController.isBusy)
           .accessibilityLabel("Skip this word")
           .accessibilityIdentifier("skip")
       }
+      ProgressView(value: model.check.progress)
+        .tint(Theme.ink)
+        .padding(.horizontal, 32)
+        .padding(.top, 4)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.check.progress)
+        .accessibilityHidden(true)
 
-      Spacer(minLength: 24)
+      FitOrScroll {
+        Spacer(minLength: 16)
 
-      if let word = model.word {
-        VStack(spacing: 20) {
-          PracticeWordText(word: word, highlight: Theme.ink)
-            .id(word.text)
-            .transition(.wordChange(reduceMotion: reduceMotion))
-          Button {
-            app.speaker.say(word.text)
-          } label: {
-            Label("Hear it", systemImage: "speaker.wave.2.fill")
+        if let word = model.word {
+          VStack(spacing: 18) {
+            PracticeWordText(word: word, highlight: Theme.ink, size: 80)
+              .padding(.horizontal, Theme.gutter)
+              .id(word.text)
+              .transition(.wordChange(reduceMotion: reduceMotion))
+            HearButton(word: word.text, disabled: tryController.isBusy)
           }
-          .buttonStyle(PillButtonStyle(active: app.speaker.isSpeaking))
-          .disabled(tryController.isBusy)
-          .accessibilityIdentifier("hear")
+          .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1), value: word.text)
+        }
+
+        Spacer(minLength: 16)
+
+        VStack(spacing: 12) {
+          VoiceStage(mode: waveMode, levels: tryController.levels) { EmptyView() }
+          if case .again(let copy) = model.stage {
+            ResultBanner(tone: .neutral, headline: copy.headline, detail: copy.detail)
+              .transition(.opacity)
+              .accessibilityIdentifier("check.again")
+          }
         }
         .padding(.horizontal, Theme.gutter)
-        .animation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1), value: word.text)
+        .animation(reduceMotion ? nil : .spring(duration: 0.35), value: model.stage)
+
+        Spacer(minLength: 16)
       }
 
-      Group {
-        if case .again(let copy) = model.stage {
-          HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-              Text(copy.headline).font(.headline).fixedSize(horizontal: false, vertical: true)
-              if let detail = copy.detail {
-                Text(detail).font(.body).fixedSize(horizontal: false, vertical: true)
-              }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            ReadAloudButton(text: copy.spoken, disabled: tryController.isBusy)
-          }
-          .foregroundStyle(Theme.ink)
-          .transition(.opacity)
-          .accessibilityIdentifier("check.again")
-        } else {
-          Text(" ").font(.headline).hidden()
-        }
+      VStack(spacing: 2) {
+        HoldToTalkButton(
+          mode: tryController.micMode, level: tryController.level, holdToTalk: holdToTalk,
+          start: pressStart, stop: pressEnd, cancel: pressCancel)
+        RecordHint(
+          mode: tryController.micMode, holdToTalk: holdToTalk,
+          override: tryController.recordError ? "The microphone didn’t start. Try again." : hint)
       }
-      .frame(minHeight: 64)
-      .padding(.horizontal, Theme.gutter)
-      .padding(.top, 16)
-
-      Spacer(minLength: 24)
-
-      VStack(spacing: 8) {
-        RecordControl(mode: mode, level: tryController.level, action: toggle)
-        Text(caption)
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-          .frame(minHeight: 20)
-      }
-      .padding(.bottom, 16)
+      .padding(.bottom, 8)
     }
     .page()
     .sensoryFeedback(.success, trigger: model.acceptedCount)
@@ -283,7 +259,9 @@ private struct CheckWordStep: View {
       if case .again(let copy) = stage { Announce.say(copy.spoken) }
     }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background || (phase == .inactive && tryController.phase == .recording) { model.interrupt() }
+      if phase == .background || (phase == .inactive && tryController.phase == .recording) {
+        model.interrupt()
+      }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in model.interrupt()
@@ -301,56 +279,43 @@ private struct CheckWordStep: View {
     }
   }
 
-  private var mode: RecordControl.Mode {
+  private var waveMode: WaveformView.Mode {
     switch tryController.phase {
-    case .recording: .recording
-    case .listening: .listening
-    default: .ready
+    case .recording: .live
+    case .listening: .analyzing
+    default: .idle
     }
   }
 
-  private var caption: String {
-    switch tryController.phase {
-    case .recording: "Listening… tap to stop"
-    case .listening: "One moment"
-    default: tryController.recordError ? "The microphone didn’t start. Try again." : "Tap and say the word"
-    }
-  }
-
-  private func toggle() {
+  private func pressStart() {
+    let id = UUID()
+    pressID = id
+    hint = nil
     Task {
-      if tryController.phase == .recording {
-        await model.stopRecording()
-      } else {
-        await model.startRecording()
+      await model.startRecording()
+      // The finger lifted (or another press began) while the microphone was starting or iOS
+      // asked for permission: this recording belongs to no one, so discard it.
+      if holdToTalk, pressID != id, tryController.phase == .recording {
+        model.interrupt()
+        hint = "Keep holding while you talk"
       }
     }
   }
-}
 
-/// Close button on the left, optional content in the middle.
-struct TopBar<Center: View>: View {
-  let close: () -> Void
-  @ViewBuilder var center: () -> Center
-
-  var body: some View {
-    ZStack {
-      center()
-      HStack {
-        Button(action: close) {
-          Image(systemName: "xmark")
-            .font(.body.weight(.semibold))
-            .foregroundStyle(Theme.ink)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel("Close")
-        .accessibilityIdentifier("close")
-        Spacer()
-      }
+  private func pressEnd(_ heldFor: TimeInterval?) {
+    pressID = nil
+    guard tryController.phase == .recording else { return }
+    if let heldFor, heldFor < 0.35 {
+      model.interrupt()
+      hint = "Keep holding while you talk"
+      return
     }
-    .padding(.horizontal, 8)
-    .frame(minHeight: 52)
+    Task { await model.stopRecording() }
+  }
+
+  private func pressCancel() {
+    pressID = nil
+    if tryController.phase == .recording { model.interrupt() }
   }
 }
 
@@ -361,24 +326,24 @@ struct ServiceDownView: View {
   let close: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(spacing: 0) {
       TopBar(close: close) { EmptyView() }
       Spacer()
-      VStack(alignment: .leading, spacing: 12) {
+      VStack(spacing: 20) {
+        HeroSymbol(systemName: "wifi.exclamationmark", color: Theme.again, size: 120)
         Text("Cadence can’t listen right now")
-          .font(.serif(.title, weight: .medium))
+          .font(.serif(.title))
+          .multilineTextAlignment(.center)
           .accessibilityAddTraits(.isHeader)
-        Text(
-          "The sound check needs the feedback service, and it isn’t answering. You can still practice any sound: record, play it back, and compare."
-        )
-        .font(.body)
-        .foregroundStyle(Theme.muted)
-        .fixedSize(horizontal: false, vertical: true)
+        Text("You can still practice: record, play it back, and compare.")
+          .font(.body)
+          .foregroundStyle(Theme.muted)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
       }
-      .foregroundStyle(Theme.ink)
       .padding(.horizontal, Theme.gutter)
       Spacer()
-      VStack(spacing: 4) {
+      VStack(spacing: 6) {
         Button("Try again", action: retry).buttonStyle(.primary)
         Button("Practice without feedback", action: chooseSound).buttonStyle(.quiet)
       }

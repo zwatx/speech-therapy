@@ -88,7 +88,7 @@ struct CalibrationView: View {
       TopBar(close: close) { EmptyView() }
       VStack(alignment: .leading, spacing: 12) {
         Text("Mouth mirror setup")
-          .font(.serif(.title, weight: .medium))
+          .font(.serif(.title))
           .accessibilityAddTraits(.isHeader)
         Text(
           "Seven quick faces, about 15 seconds. Cadence keeps only a few numbers about your child’s range, never pictures."
@@ -109,7 +109,7 @@ struct CalibrationView: View {
         if let poseIndex {
           let pose = CalibrationPose.allCases[poseIndex]
           VStack(spacing: 8) {
-            Text(pose.instruction).font(.serif(.title2, weight: .medium))
+            Text(pose.instruction).font(.serif(.title2))
             Text("\(poseIndex + 1) of \(CalibrationPose.allCases.count)")
               .font(.subheadline.monospacedDigit())
               .foregroundStyle(Theme.muted)

@@ -1,8 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Paper and ink, with a little color: tomato marks the sound being practiced and the record
-/// control; green marks a clear sound; ochre marks a sound to try again.
+/// Paper and ink, with a little color: tomato marks the sound being practiced and the
+/// microphone; green marks a clear sound; ochre marks a sound to try again. Liquid Glass is
+/// kept to controls (buttons, the microphone, bars), never content.
 nonisolated enum Theme {
   static let paper = adaptive(0xF6F2EA, dark: 0x14120F)
   static let ink = adaptive(0x1C1A16, dark: 0xF3EEE4)
@@ -31,50 +32,46 @@ nonisolated enum Theme {
 }
 
 extension Font {
-  /// New York, for words and titles.
-  static func serif(_ style: Font.TextStyle, weight: Font.Weight = .regular) -> Font {
+  /// New York, for words, titles and numbers.
+  static func serif(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
     .system(style, design: .serif, weight: weight)
   }
 }
 
 // MARK: - Buttons
 
-/// The one main action on a screen: a full-width ink capsule.
+/// The one main action on a screen: a full-width ink Liquid Glass capsule.
 struct PrimaryButtonStyle: ButtonStyle {
   @Environment(\.isEnabled) private var isEnabled
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(.body.weight(.semibold))
+      .font(.headline)
       .multilineTextAlignment(.center)
       .padding(.horizontal, 24)
-      .padding(.vertical, 14)
       .frame(maxWidth: .infinity, minHeight: 54)
-      .foregroundStyle(Theme.paper)
-      .background(isEnabled ? Theme.ink : Theme.faint, in: Capsule())
-      .opacity(configuration.isPressed ? 0.8 : 1)
-      .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-      .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+      .foregroundStyle(isEnabled ? Theme.paper : Theme.faint)
+      .glassEffect(
+        isEnabled ? .regular.tint(Theme.ink).interactive() : .regular, in: Capsule())
+      .opacity(configuration.isPressed ? 0.85 : 1)
       .contentShape(Capsule())
   }
 }
 
-/// The second of two equal actions: the same size as the primary, outlined.
+/// The second of two actions: the same size, clear glass.
 struct SecondaryButtonStyle: ButtonStyle {
   @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(.body.weight(.semibold))
+      .font(.headline)
       .multilineTextAlignment(.center)
       .padding(.horizontal, 20)
-      .padding(.vertical, 14)
       .frame(maxWidth: .infinity, minHeight: 54)
       .foregroundStyle(Theme.ink)
-      .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.35), lineWidth: 1.5))
+      .glassEffect(.regular.interactive(), in: Capsule())
       .contentShape(Capsule())
-      .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
+      .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
   }
 }
 
@@ -93,7 +90,7 @@ struct QuietButtonStyle: ButtonStyle {
   }
 }
 
-/// A small outlined pill for in-content controls such as Hear it and Play back.
+/// A small glass capsule for in-content controls such as Hear it and Watch.
 struct PillButtonStyle: ButtonStyle {
   var active = false
   @Environment(\.isEnabled) private var isEnabled
@@ -104,10 +101,29 @@ struct PillButtonStyle: ButtonStyle {
       .padding(.horizontal, 16)
       .frame(minHeight: 44)
       .foregroundStyle(active ? Theme.paper : Theme.ink)
-      .background(active ? Theme.ink : Color.clear, in: Capsule())
-      .overlay(Capsule().strokeBorder(Theme.ink.opacity(active ? 0 : 0.22)))
+      .glassEffect(
+        active ? .regular.tint(Theme.ink).interactive() : .regular.interactive(),
+        in: Capsule())
       .contentShape(Capsule())
-      .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
+      .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+  }
+}
+
+/// A round glass icon button (close, how, mirror, play back).
+struct GlassIconButtonStyle: ButtonStyle {
+  var size: CGFloat = 44
+  var tint: Color?
+  @Environment(\.isEnabled) private var isEnabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: size * 0.4, weight: .semibold))
+      .foregroundStyle(tint == nil ? Theme.ink : Theme.onAccent)
+      .frame(width: size, height: size)
+      .glassEffect(
+        tint.map { .regular.tint($0).interactive() } ?? .regular.interactive(), in: Circle())
+      .contentShape(Circle())
+      .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
   }
 }
 
@@ -127,6 +143,10 @@ extension ButtonStyle where Self == PillButtonStyle {
   static var pill: PillButtonStyle { PillButtonStyle() }
 }
 
+extension ButtonStyle where Self == GlassIconButtonStyle {
+  static var glassIcon: GlassIconButtonStyle { GlassIconButtonStyle() }
+}
+
 // MARK: - Layout helpers
 
 struct Hairline: View {
@@ -136,11 +156,16 @@ struct Hairline: View {
 }
 
 extension View {
-  /// Page background and readable width.
+  /// Readable width, centered.
   func page() -> some View {
     frame(maxWidth: Theme.readableWidth)
       .frame(maxWidth: .infinity)
       .background(Theme.paper.ignoresSafeArea())
+  }
+
+  /// A section ruled off with a hairline above it, on plain paper (no cards).
+  func ruled() -> some View {
+    overlay(alignment: .top) { Hairline() }
   }
 }
 

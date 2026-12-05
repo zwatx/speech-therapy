@@ -1,11 +1,10 @@
+import Charts
 import SwiftUI
 
-/// One sound: how it's made, progress from stored tries, and recent tries.
+/// One sound: the moving mouth, progress from stored tries, and recent tries.
 struct SoundDetailView: View {
   @Environment(AppModel.self) private var app
-  @Environment(\.dismiss) private var dismiss
   let soundID: String
-  @ScaledMetric(relativeTo: .largeTitle) private var markSize: CGFloat = 72
 
   private var sound: Sound? { Sounds.sound(id: soundID) }
   private var attempts: [Attempt] {
@@ -14,148 +13,152 @@ struct SoundDetailView: View {
   private var progress: SoundProgress {
     SoundProgress(soundID: soundID, attempts: app.store.data.attempts)
   }
+  private var isFocus: Bool { app.store.data.focusSounds.contains(soundID) }
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        if let sound {
-          HStack(alignment: .lastTextBaseline, spacing: 16) {
-            Text(sound.letters)
-              .font(.system(size: markSize, design: .serif))
-              .foregroundStyle(Theme.accent)
-              .accessibilityHidden(true)
-            Text("as in “\(sound.example)”")
-              .font(.serif(.title2))
-              .foregroundStyle(Theme.muted)
-          }
-        }
-
-        sectionTitle("How it’s made")
-        HowItsMadeView(soundID: soundID)
-
-        sectionTitle("Progress")
-        progressSection
-
-        if !attempts.isEmpty {
-          sectionTitle("Recent tries")
-          VStack(spacing: 0) {
-            ForEach(attempts.prefix(12)) { attempt in
-              AttemptRow(attempt: attempt)
-              Hairline()
-            }
-          }
-        }
-
-        if app.store.data.focusSounds.contains(soundID) {
-          Button("Remove from your sounds", role: .destructive) {
-            app.store.removeFocus(soundID)
-            dismiss()
-          }
-          .buttonStyle(QuietButtonStyle(color: Theme.muted))
-          .padding(.top, 32)
-        }
+      VStack(spacing: 18) {
+        hero
+        howCard
+        progressCard
+        if !attempts.isEmpty { recentCard }
       }
-      .foregroundStyle(Theme.ink)
       .padding(.horizontal, Theme.gutter)
       .padding(.bottom, 24)
       .page()
     }
-    .background(Theme.paper.ignoresSafeArea())
-    .navigationTitle(sound?.title ?? "")
+    .background(AmbientBackground(intensity: 0.6))
+    .scrollEdgeEffectStyle(.soft, for: .top)
+    .navigationTitle(sound.map { "\($0.name) sound" } ?? "")
     .navigationBarTitleDisplayMode(.inline)
-    // A solid bar so scrolled content never runs under the back button.
-    .toolbarBackground(Theme.paper, for: .navigationBar)
-    .toolbarBackgroundVisibility(.visible, for: .navigationBar)
-    .safeAreaInset(edge: .bottom) {
-      Button("Practice \(sound?.name ?? "")") { app.cover = .practice(soundID: soundID) }
-        .buttonStyle(.primary)
-        .padding(.horizontal, Theme.gutter)
-        .padding(.vertical, 12)
-        .page()
-        .background(Theme.paper.opacity(0.96).ignoresSafeArea())
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Button {
+          if isFocus { app.store.removeFocus(soundID) } else { app.store.addFocus(soundID) }
+        } label: {
+          Image(systemName: isFocus ? "star.fill" : "star")
+        }
+        .accessibilityLabel(isFocus ? "Remove from your sounds" : "Add to your sounds")
+        .sensoryFeedback(.selection, trigger: isFocus)
+      }
     }
-  }
-
-  private func sectionTitle(_ text: String) -> some View {
-    Text(text)
-      .font(.serif(.title3, weight: .medium))
-      .accessibilityAddTraits(.isHeader)
-      .padding(.top, 36)
-      .padding(.bottom, 12)
+    .safeAreaInset(edge: .bottom) {
+      Button {
+        app.cover = .practice(soundID: soundID)
+      } label: {
+        Label("Practice \(sound?.name ?? "")", systemImage: "play.fill")
+      }
+      .buttonStyle(.primary)
+      .padding(.horizontal, Theme.gutter)
+      .padding(.vertical, 10)
+      .page()
+      .accessibilityIdentifier("detail.practice")
+    }
   }
 
   @ViewBuilder
-  private var progressSection: some View {
-    let p = progress
-    if p.totalTries == 0 {
-      Text("No tries yet. Progress shows up here after practice.")
-        .foregroundStyle(Theme.muted)
-    } else {
-      VStack(alignment: .leading, spacing: 14) {
-        if p.clear == 0, p.heard > 0 {
-          Text("No clear tries yet. Cadence only says clear when it’s sure, so this doesn’t mean wrong.")
+  private var hero: some View {
+    if let sound {
+      HStack(spacing: 18) {
+        SoundBubble(sound: sound, size: 92, filled: true)
+        VStack(alignment: .leading, spacing: 4) {
+          Text("as in")
+            .font(.subheadline)
             .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-        } else if let rate = p.clearRate {
-          HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text("\(p.clear) of \(p.heard)")
-              .font(.serif(.title, weight: .medium))
-            Text("tries sounded clear, all time")
+          Text(sound.example)
+            .font(.serif(.largeTitle))
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.top, 8)
+      .accessibilityElement(children: .combine)
+    }
+  }
+
+  private var howCard: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      MouthPlayerView(soundID: soundID, diagramHeight: 190)
+      Text(SoundGuides.guide(for: soundID).howTo)
+        .font(.body)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.vertical, 18)
+    .ruled()
+  }
+
+  @ViewBuilder
+  private var progressCard: some View {
+    let p = progress
+    VStack(alignment: .leading, spacing: 14) {
+      SectionTitle("Progress")
+      if p.totalTries == 0 {
+        Label("Practice to see progress here.", systemImage: "chart.bar")
+          .foregroundStyle(Theme.muted)
+      } else if let rate = p.clearRate {
+        HStack(spacing: 18) {
+          ZStack {
+            ProgressRing(value: rate, lineWidth: 10)
+            Text(rate.formatted(.percent.precision(.fractionLength(0))))
+              .font(.serif(.headline))
+          }
+          .frame(width: 84, height: 84)
+          VStack(alignment: .leading, spacing: 4) {
+            Text("\(p.clear) of \(p.heard) clear")
+              .font(.serif(.title2))
+            Text(p.withoutFeedback > 0 ? "+ \(p.withoutFeedback) without feedback" : "All time")
+              .font(.subheadline)
               .foregroundStyle(Theme.muted)
           }
           .accessibilityElement(children: .combine)
-          ClearBar(rate: rate)
         }
-        if p.withoutFeedback > 0 {
-          Text(notCountedLine(p))
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
+        if p.sessions.filter({ $0.heard > 0 }).count > 1 {
+          SessionChart(sessions: Array(p.sessions.prefix(10).reversed()))
+            .frame(height: 140)
         }
-        if p.sessions.count > 1 {
-          VStack(alignment: .leading, spacing: 8) {
-            ForEach(p.sessions.prefix(6)) { session in
-              HStack {
-                Text(session.date, format: .dateTime.month(.abbreviated).day())
-                  .foregroundStyle(Theme.muted)
-                  .frame(minWidth: 70, alignment: .leading)
-                Text(
-                  session.clear > 0
-                    ? "\(session.clear) of \(session.heard) clear"
-                    : session.heard > 0 ? "Not clear yet" : "No feedback")
-                Spacer()
-              }
-              .font(.subheadline)
-            }
-          }
-          .padding(.top, 4)
-        }
+      } else {
+        Label(
+          p.withoutFeedback == 1 ? "1 try without feedback" : "\(p.withoutFeedback) tries without feedback",
+          systemImage: "wifi.slash"
+        )
+        .foregroundStyle(Theme.muted)
       }
     }
+    .padding(.vertical, 18)
+    .ruled()
   }
 
-  private func notCountedLine(_ p: SoundProgress) -> String {
-    p.withoutFeedback == 1
-      ? "1 try without feedback isn’t counted."
-      : "\(p.withoutFeedback) tries without feedback aren’t counted."
+  private var recentCard: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      SectionTitle("Recent tries").padding(.bottom, 6)
+      ForEach(attempts.prefix(8)) { attempt in
+        AttemptRow(attempt: attempt)
+        if attempt.id != attempts.prefix(8).last?.id { Hairline() }
+      }
+    }
+    .padding(.vertical, 18)
+    .ruled()
   }
 }
 
-/// A thin bar showing the share of clear tries.
-struct ClearBar: View {
-  let rate: Double
+/// Clear tries per session as bars over the tries the service heard.
+struct SessionChart: View {
+  let sessions: [SoundProgress.Session]
 
   var body: some View {
-    GeometryReader { proxy in
-      ZStack(alignment: .leading) {
-        Capsule().fill(Theme.hairline)
-        if rate > 0 {
-          Capsule().fill(Theme.clear).frame(width: max(6, proxy.size.width * rate))
-        }
+    Chart {
+      ForEach(Array(sessions.enumerated()), id: \.element.id) { index, session in
+        // Stacked: clear on the bottom, the rest of the heard tries above it.
+        BarMark(x: .value("Session", index + 1), y: .value("Tries", session.clear))
+          .foregroundStyle(Theme.clear)
+        BarMark(x: .value("Session", index + 1), y: .value("Tries", session.heard - session.clear))
+          .foregroundStyle(Theme.hairline)
       }
     }
-    .frame(height: 6)
-    .accessibilityHidden(true)
+    .chartXAxis(.hidden)
+    .chartYAxis {
+      AxisMarks(position: .leading, values: .automatic(desiredCount: 3))
+    }
+    .accessibilityLabel("Clear tries in the last \(sessions.count) sessions")
   }
 }
 
@@ -163,16 +166,21 @@ struct AttemptRow: View {
   let attempt: Attempt
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 12) {
+    HStack(spacing: 12) {
+      Image(systemName: symbol)
+        .font(.title3)
+        .foregroundStyle(color)
+        .frame(width: 28)
+        .accessibilityHidden(true)
       Text(attempt.word)
         .font(.serif(.title3))
       Spacer(minLength: 8)
       Text(description)
         .font(.subheadline)
-        .foregroundStyle(color)
+        .foregroundStyle(Theme.muted)
         .multilineTextAlignment(.trailing)
     }
-    .padding(.vertical, 12)
+    .padding(.vertical, 8)
     .accessibilityElement(children: .combine)
   }
 
@@ -189,6 +197,15 @@ struct AttemptRow: View {
         return "Sounded like \(heard.name)"
       }
       return "Try again"
+    }
+  }
+
+  private var symbol: String {
+    switch attempt.verdict {
+    case .correct?: "checkmark.circle.fill"
+    case .substitution?, .distortion?, .omission?: "arrow.counterclockwise.circle.fill"
+    case .unsure?: "circle.dashed"
+    case nil: "minus.circle"
     }
   }
 

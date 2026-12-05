@@ -8,7 +8,8 @@ struct PracticeView: View {
   @State private var model: PracticeModel?
 
   var body: some View {
-    Group {
+    ZStack {
+      AmbientBackground()
       if let model {
         switch model.stage {
         case .word: PracticeWordScreen(model: model, close: close)
@@ -18,11 +19,8 @@ struct PracticeView: View {
             self.model = PracticeModel(app: app, soundID: soundID)
           }
         }
-      } else {
-        Theme.paper.ignoresSafeArea()
       }
     }
-    .background(Theme.paper.ignoresSafeArea())
     .onAppear {
       if model == nil {
         app.store.addFocus(soundID)
@@ -42,12 +40,16 @@ private struct PracticeWordScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
   let model: PracticeModel
   let close: () -> Void
   @State private var showingHow = false
   @State private var mirrorOn = false
   @State private var askingForCamera = false
   @State private var playback = Playback()
+  /// Identifies the press that may own the next recording; cleared on release.
+  @State private var pressID: UUID?
+  @State private var hint: String?
 
   private var tryController: TryController { model.tryController }
   private var soundID: String { model.session.soundID }
@@ -55,25 +57,42 @@ private struct PracticeWordScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       TopBar(close: close) {
-        TryDots(outcomes: model.session.tries.map(\.outcome), goal: model.session.goal)
-      }
-      .overlay(alignment: .trailing) { topActions }
-
-      ScrollView {
-        VStack(spacing: 0) {
-          if mirrorOn { MirrorPanel(tracker: app.faceTracker, soundID: soundID) }
-          wordBlock.padding(.top, mirrorOn ? 20 : 40)
-          if showsAcousticGuide {
-            liveGuide.padding(.top, 32)
-          } else if showsReference {
-            reference.padding(.top, 28)
+        TryProgress(outcomes: model.session.tries.map(\.outcome), goal: model.session.goal)
+      } trailing: {
+        if app.faceTracker.isSupported {
+          Button(action: toggleMirror) {
+            Image(systemName: mirrorOn ? "face.smiling.inverse" : "face.smiling")
           }
-          feedback.padding(.top, 28)
+          .buttonStyle(.glassIcon)
+          .accessibilityLabel(mirrorOn ? "Hide mirror" : "Show mirror")
         }
-        .padding(.horizontal, Theme.gutter)
-        .padding(.bottom, 16)
+        Button {
+          playback.stop()
+          withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1)) { model.next() }
+        } label: {
+          Image(systemName: "forward.fill")
+        }
+        .buttonStyle(.glassIcon)
+        .disabled(tryController.isBusy || countedResult)
+        .opacity(countedResult ? 0 : 1)
+        .accessibilityLabel("Skip")
+        .accessibilityIdentifier("skip")
       }
-      .scrollBounceBehavior(.basedOnSize)
+
+      FitOrScroll {
+        visual
+          .padding(.horizontal, Theme.gutter)
+          .padding(.top, 4)
+
+        Spacer(minLength: 8)
+        wordBlock
+        Spacer(minLength: 12)
+
+        stage
+          .padding(.horizontal, Theme.gutter)
+
+        Spacer(minLength: 12)
+      }
 
       controls
         .padding(.horizontal, Theme.gutter)
@@ -85,11 +104,12 @@ private struct PracticeWordScreen: View {
         ScrollView {
           HowItsMadeView(soundID: soundID, word: model.word).padding(Theme.gutter)
         }
-        .background(Theme.paper)
-        .navigationTitle("How to make \(model.sound?.name ?? "it")")
+        .navigationTitle("How to say \(model.sound?.name ?? "it")")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .confirmationAction) { Button("Done") { showingHow = false } }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done", systemImage: "checkmark") { showingHow = false }
+          }
         }
       }
       .presentationDetents([.medium, .large])
@@ -105,12 +125,15 @@ private struct PracticeWordScreen: View {
       if reached { Task { await model.stopRecording() } }
     }
     .onChange(of: model.result) { _, result in
-      if result != nil, let copy = model.copy { Announce.say(copy.headline) }
+      guard result != nil, let copy = model.copy else { return }
+      if Preferences.speakResults { app.speaker.say(copy.headline) } else { Announce.say(copy.headline) }
     }
     // A call, Siri or leaving the app ends a recording; it never counts as a try.
     .onChange(of: scenePhase) { _, phase in
       if phase == .background { playback.stop() }
-      if phase == .background || (phase == .inactive && tryController.phase == .recording) { model.interrupt() }
+      if phase == .background || (phase == .inactive && tryController.phase == .recording) {
+        model.interrupt()
+      }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in
@@ -130,50 +153,36 @@ private struct PracticeWordScreen: View {
       Text("Turn on Microphone for Cadence in Settings so it can listen to each try.")
     }
     .alert("Show a mirror?", isPresented: $askingForCamera) {
-      Button("Turn on the mirror") { startMirror() }
+      Button("Turn on the mirror") { mirrorOn = true }
       Button("Not now", role: .cancel) {}
     } message: {
-      Text(
-        "For a grown-up: the mirror uses the front camera so your child can watch their lips. Camera images stay on this iPhone and are never saved. iOS will ask for permission next."
-      )
+      Text("The front camera shows your child’s lips. Images stay on this iPhone and are never saved.")
     }
   }
 
   // MARK: Parts
 
-  private var topActions: some View {
-    HStack(spacing: 0) {
-      if app.faceTracker.isSupported {
-        Button(action: toggleMirror) {
-          Image(systemName: mirrorOn ? "face.smiling.inverse" : "face.smiling")
-            .font(.title3)
-            .foregroundStyle(Theme.ink)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel(mirrorOn ? "Hide mirror" : "Show mirror")
-      }
-      // Far from the record button, so it can't be hit by accident.
-      Button("Skip") {
-        playback.stop()
-        withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1)) { model.next() }
-      }
-      .buttonStyle(QuietButtonStyle(color: Theme.muted))
-      .font(.subheadline)
-      .padding(.horizontal, 8)
-      .disabled(tryController.isBusy || countedResult)
-      .opacity(countedResult ? 0 : 1)
-      .accessibilityIdentifier("skip")
+  /// The face: the moving side view of the mouth for this word, or, on a Face ID iPhone
+  /// with the mirror on, the child's own face in the same place.
+  @ViewBuilder
+  private var visual: some View {
+    if mirrorOn {
+      MirrorPanel(tracker: app.faceTracker, soundID: soundID)
+        .transition(.opacity)
+    } else if let word = model.word {
+      MouthPlayerView(soundID: soundID, word: word, diagramHeight: 180, showsControls: false)
+        .id(word.text)
+        .frame(maxWidth: .infinity)
+        .transition(.opacity)
     }
-    .padding(.trailing, 4)
   }
 
   @ViewBuilder
   private var wordBlock: some View {
     if let word = model.word {
-      VStack(spacing: 14) {
+      VStack(spacing: 16) {
         ZStack {
-          PracticeWordText(word: word, highlight: highlightColor)
+          PracticeWordText(word: word, highlight: highlightColor, size: 64)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: highlightColor)
             // A small, happy bounce for a clear try (the service's most reliable answer).
             .keyframeAnimator(
@@ -181,37 +190,26 @@ private struct PracticeWordScreen: View {
             ) { content, scale in
               content.scaleEffect(scale)
             } keyframes: { _ in
-              SpringKeyframe(1.08, duration: 0.16, spring: .snappy)
+              SpringKeyframe(1.1, duration: 0.16, spring: .snappy)
               SpringKeyframe(1.0, duration: 0.4, spring: .bouncy)
             }
           ClearBurst(trigger: isClear ? model.resultCount : 0)
         }
+        .padding(.horizontal, Theme.gutter)
         .id(word.text)
         .transition(.wordChange(reduceMotion: reduceMotion))
 
-        Text("\(word.sound?.name ?? "") \(word.position.phrase)")
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-
-        HStack(spacing: 10) {
-          Button {
-            playback.stop()
-            app.speaker.say(word.text)
-          } label: {
-            Label("Hear it", systemImage: "speaker.wave.2.fill")
-          }
-          .buttonStyle(PillButtonStyle(active: app.speaker.isSpeaking))
-          // The example voice must never be recorded as the child's try.
-          .disabled(tryController.isBusy)
-          .accessibilityIdentifier("hear")
-          if !showsReference {
+        GlassEffectContainer(spacing: 10) {
+          HStack(spacing: 10) {
+            HearButton(word: word.text, disabled: tryController.isBusy) { playback.stop() }
             Button {
               showingHow = true
             } label: {
-              Label("How", systemImage: "mouth")
+              Image(systemName: "mouth.fill")
             }
-            .buttonStyle(.pill)
-            .accessibilityLabel("How to make this sound")
+            .buttonStyle(.glassIcon)
+            .accessibilityLabel("How to say \(model.sound?.name ?? "it")")
+            .accessibilityIdentifier("how")
           }
         }
       }
@@ -219,76 +217,18 @@ private struct PracticeWordScreen: View {
     }
   }
 
-  private var showsReference: Bool {
-    !mirrorOn && !countedResult && tryController.phase != .listening
-      && !(tryController.phase == .recording && showsAcousticGuide)
-  }
-
-  /// Before a try: how the sound is usually made, moving into place, with the word's sounds
-  /// to watch one by one and the cue in one line.
-  private var reference: some View {
-    let cue = SoundGuides.guide(for: soundID).howTo
-    return VStack(spacing: 10) {
-      MouthPlayerView(soundID: soundID, word: model.word)
-        .id(model.word?.text)
-      HStack(alignment: .top, spacing: 10) {
-        Text(cue)
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        ReadAloudButton(text: cue, label: "Read how to make it", disabled: tryController.isBusy)
-      }
-      .padding(.top, 6)
-    }
-    .transition(.opacity)
-  }
-
-  private var showsAcousticGuide: Bool {
-    tryController.phase == .recording
-      && tryController.acousticGuide?.supports(soundID: soundID) == true
-  }
-
-  private var liveGuide: some View {
-    AcousticGuideSlot(guide: tryController.acousticGuide, soundID: soundID)
-      .transition(.opacity)
-  }
-
   @ViewBuilder
-  private var feedback: some View {
-    if let copy = model.copy, let result = model.result {
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(alignment: .top, spacing: 10) {
-          Text(copy.headline)
-            .font(.serif(.title2, weight: .medium))
-            .foregroundStyle(result.outcome.isClear ? Theme.clear : Theme.ink)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityIdentifier("feedback.headline")
-          ReadAloudButton(text: copy.spoken, disabled: tryController.isBusy)
-            .accessibilityIdentifier("feedback.read")
-        }
-        if let detail = copy.detail {
-          Text(detail).font(.body).fixedSize(horizontal: false, vertical: true)
-        }
-        if result.outcome.isClear, model.session.clearStreak >= 3 {
-          Text("\(model.session.clearStreak) clear in a row.")
-            .font(.body)
-            .foregroundStyle(Theme.muted)
-        }
-        if let tip = copy.tip {
-          Text(tip)
-            .font(.body)
-            .foregroundStyle(Theme.ink)
-            .padding(.leading, 14)
-            .overlay(alignment: .leading) {
-              // Ochre only beside an error verdict; a reminder after "not clear" stays neutral.
-              Rectangle().fill(result.outcome.isTryAgain ? Theme.again : Theme.faint)
-                .frame(width: 2)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 4)
-        }
+  private var stage: some View {
+    VStack(spacing: 12) {
+      VoiceStage(mode: waveMode, levels: tryController.levels) { EmptyView() }
+      if showsAcousticGuide {
+        AcousticGuideSlot(guide: tryController.acousticGuide, soundID: soundID)
+          .padding(.vertical, 14)
+          .ruled()
+          .transition(.opacity)
+      } else if let copy = model.copy, let result = model.result {
+        ResultBanner(tone: tone(result.outcome), headline: copy.headline, detail: line(copy, result))
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
         if let lips = result.lips { LipLine(result: lips, soundID: soundID) }
         if let debug = model.debugVerdictLine {
           Color.clear.frame(width: 1, height: 1)
@@ -296,78 +236,80 @@ private struct PracticeWordScreen: View {
             .accessibilityLabel(debug)
             .accessibilityIdentifier("debug.verdict")
         }
-        if result.outcome.countsAsTry, let recording = tryController.recording {
-          Button {
-            if playback.isPlaying {
-              playback.stop()
-            } else {
-              app.speaker.stop()
-              playback.play(recording.url)
-            }
-          } label: {
-            Label(
-              playback.isPlaying ? "Stop" : "Play it back",
-              systemImage: playback.isPlaying ? "stop.fill" : "play.fill")
-          }
-          .buttonStyle(.pill)
-          .padding(.top, 6)
-          .accessibilityIdentifier("playback")
-        }
       }
-      .foregroundStyle(Theme.ink)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))
-      .accessibilityElement(children: .contain)
-    } else if tryController.phase == .listening {
-      Text("Listening…")
-        .font(.body)
-        .foregroundStyle(Theme.muted)
-        .frame(maxWidth: .infinity)
     }
+    .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.resultCount)
+    .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.result == nil)
   }
 
   @ViewBuilder
   private var controls: some View {
     if countedResult, tryController.phase == .done {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 12) { tryAgainButton; nextButton }
-        VStack(spacing: 8) { nextButton; tryAgainButton }
+      GlassEffectContainer(spacing: 12) {
+        HStack(spacing: 12) {
+          Button {
+            playback.stop()
+            model.again()
+          } label: {
+            Image(systemName: "arrow.counterclockwise")
+          }
+          .buttonStyle(GlassIconButtonStyle(size: 54))
+          .disabled(model.session.isFinished)
+          .accessibilityLabel("Try again")
+          .accessibilityIdentifier("again")
+
+          if let recording = tryController.recording {
+            Button {
+              if playback.isPlaying {
+                playback.stop()
+              } else {
+                app.speaker.stop()
+                playback.play(recording.url)
+              }
+            } label: {
+              Image(systemName: playback.isPlaying ? "stop.fill" : "play.fill")
+            }
+            .buttonStyle(GlassIconButtonStyle(size: 54))
+            .accessibilityLabel(playback.isPlaying ? "Stop" : "Play it back")
+            .accessibilityIdentifier("playback")
+          }
+
+          Button(model.session.isFinished ? "See how it went" : "Next word") {
+            playback.stop()
+            withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1)) { model.next() }
+          }
+          .buttonStyle(.primary)
+          .accessibilityIdentifier("next")
+        }
       }
-      .padding(.top, 8)
+      .padding(.bottom, 8)
     } else {
-      // Nothing usable was heard (or no try yet): recording stays the main action.
-      VStack(spacing: 6) {
-        RecordControl(mode: recordMode, level: tryController.level, action: toggle)
-        Text(caption)
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-          .frame(minHeight: 20)
+      VStack(spacing: 2) {
+        HoldToTalkButton(
+          mode: tryController.micMode, level: tryController.level, holdToTalk: holdToTalk,
+          start: pressStart, stop: pressEnd, cancel: pressCancel)
+        RecordHint(mode: tryController.micMode, holdToTalk: holdToTalk, override: hintText)
       }
     }
-  }
-
-  private var tryAgainButton: some View {
-    Button {
-      playback.stop()
-      model.again()
-    } label: {
-      Label("Try again", systemImage: "arrow.counterclockwise")
-    }
-    .buttonStyle(.secondary)
-    .disabled(model.session.isFinished)
-    .accessibilityIdentifier("again")
-  }
-
-  private var nextButton: some View {
-    Button(model.session.isFinished ? "See how it went" : "Next word") {
-      playback.stop()
-      withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1)) { model.next() }
-    }
-    .buttonStyle(.primary)
-    .accessibilityIdentifier("next")
   }
 
   // MARK: Helpers
+
+  private var waveMode: WaveformView.Mode {
+    switch tryController.phase {
+    case .recording: return .live
+    case .listening: return .analyzing
+    case .done:
+      guard let outcome = model.result?.outcome, !tryController.levels.isEmpty else { return .idle }
+      return .finished(color(tone(outcome)).opacity(0.8))
+    case .idle: return .idle
+    }
+  }
+
+  private var hintText: String? {
+    if tryController.recordError { return "The microphone didn’t start. Try again." }
+    return hint
+  }
 
   private var micAlert: Binding<Bool> {
     Binding(get: { tryController.micDenied }, set: { tryController.micDenied = $0 })
@@ -378,7 +320,12 @@ private struct PracticeWordScreen: View {
 
   private var isClear: Bool { model.result?.outcome.isClear == true }
 
-  /// Tomato marks the sound to practice; green a clear try; ochre one to try again.
+  private var showsAcousticGuide: Bool {
+    tryController.phase == .recording
+      && tryController.acousticGuide?.supports(soundID: soundID) == true
+  }
+
+  /// Teal marks the sound to practice; green a clear try; orange one to try again.
   private var highlightColor: Color {
     switch model.result?.outcome {
     case .clear?: Theme.clear
@@ -387,34 +334,61 @@ private struct PracticeWordScreen: View {
     }
   }
 
-  private var recordMode: RecordControl.Mode {
-    switch tryController.phase {
-    case .recording: .recording
-    case .listening: .listening
-    default: .ready
+  private func tone(_ outcome: TryOutcome) -> ResultBanner.Tone {
+    switch outcome {
+    case .clear: .clear
+    case .tryAgain: .again
+    case .noFeedback: .off
+    case .unsure, .notCaught, .differentWord: .neutral
     }
   }
 
-  private var caption: String {
-    switch tryController.phase {
-    case .recording: return "Listening… tap to stop"
-    case .listening: return "One moment"
-    default:
-      if tryController.recordError { return "The microphone didn’t start. Try again." }
-      if model.result != nil { return "Tap and try again" }
-      return "Tap and say the word"
+  private func color(_ tone: ResultBanner.Tone) -> Color {
+    switch tone {
+    case .clear: Theme.clear
+    case .again: Theme.again
+    case .neutral: Theme.accent
+    case .off: Theme.muted
     }
   }
 
-  private func toggle() {
+  /// One line under the headline: a specific tip after an error verdict, otherwise the
+  /// short detail.
+  private func line(_ copy: FeedbackCopy, _ result: TryController.Result) -> String? {
+    if result.outcome.isTryAgain, let tip = copy.tip { return tip }
+    return copy.detail
+  }
+
+  private func pressStart() {
+    let id = UUID()
+    pressID = id
+    hint = nil
+    playback.stop()
     Task {
-      if tryController.phase == .recording {
-        await model.stopRecording()
-      } else {
-        playback.stop()
-        await model.startRecording { mirrorOn }
+      await model.startRecording { mirrorOn }
+      // The finger lifted (or another press began) while the microphone was starting or iOS
+      // asked for permission: this recording belongs to no one, so discard it.
+      if holdToTalk, pressID != id, tryController.phase == .recording {
+        model.interrupt()
+        hint = "Keep holding while you talk"
       }
     }
+  }
+
+  private func pressEnd(_ heldFor: TimeInterval?) {
+    pressID = nil
+    guard tryController.phase == .recording else { return }
+    if let heldFor, heldFor < 0.35 {
+      model.interrupt()
+      hint = "Keep holding while you talk"
+      return
+    }
+    Task { await model.stopRecording() }
+  }
+
+  private func pressCancel() {
+    pressID = nil
+    if tryController.phase == .recording { model.interrupt() }
   }
 
   private func toggleMirror() {
@@ -424,12 +398,8 @@ private struct PracticeWordScreen: View {
     } else if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
       askingForCamera = true
     } else {
-      startMirror()
+      mirrorOn = true
     }
-  }
-
-  private func startMirror() {
-    mirrorOn = true
   }
 
   private func openSettings() {
@@ -443,31 +413,19 @@ struct LipLine: View {
   let soundID: String
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Image(systemName: "face.smiling")
-          .foregroundStyle(Theme.muted)
-          .accessibilityHidden(true)
-        Text(text).font(.subheadline)
-      }
-      if case .couldNotSee = result {
-      } else if let caveat = MouthTargets.target(for: soundID)?.caveat {
-        Text(caveat)
-          .font(.footnote)
-          .foregroundStyle(Theme.muted)
-          .padding(.leading, 26)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-    }
-    .padding(.top, 6)
-    .accessibilityElement(children: .combine)
+    Label(text, systemImage: "face.smiling")
+      .font(.subheadline)
+      .foregroundStyle(Theme.muted)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 6)
+      .accessibilityElement(children: .combine)
   }
 
   private var text: String {
     switch result {
-    case .inZone(let look): "Your lips: in the zone. \(look)."
-    case .moveToward(let hint): "Your lips: \(hint)"
-    case .couldNotSee: "Your lips: couldn’t see clearly that time."
+    case .inZone(let look): "Lips: in the zone. \(look)."
+    case .moveToward(let hint): "Lips: \(hint)"
+    case .couldNotSee: "Lips: couldn’t see clearly that time."
     }
   }
 }

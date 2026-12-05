@@ -8,67 +8,105 @@ struct SessionSummaryView: View {
   let again: () -> Void
 
   @State private var appeared = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var tally: PracticeSession.Tally { model.session.tally }
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        Text(title)
-          .font(.system(.largeTitle, design: .serif).weight(.medium))
-          .accessibilityAddTraits(.isHeader)
-          .padding(.top, 56)
-        Text("\(model.session.triesUsed) tries on \(model.sound?.spokenName ?? "this sound")")
-          .font(.title3)
-          .foregroundStyle(Theme.muted)
-          .padding(.top, 6)
-
-        TryDots(outcomes: model.session.tries.map(\.outcome), goal: model.session.goal, size: 13)
-          .padding(.top, 28)
-
-        tallyText
-          .font(.body)
-          .padding(.top, 20)
-          .fixedSize(horizontal: false, vertical: true)
-
-        VStack(spacing: 0) {
-          ForEach(Array(model.session.tries.enumerated()), id: \.offset) { _, attempt in
-            HStack(alignment: .firstTextBaseline) {
-              PracticeWordText(word: attempt.word, highlight: color(attempt.outcome), size: 22)
-                .accessibilityRemoveTraits(.isHeader)
-              Spacer(minLength: 12)
-              Text(label(attempt))
-                .font(.subheadline)
-                .foregroundStyle(color(attempt.outcome))
-                .multilineTextAlignment(.trailing)
-            }
-            .padding(.vertical, 10)
-            Hairline()
-          }
-        }
-        .padding(.top, 28)
+      VStack(spacing: 20) {
+        hero
+        chips
+        if !model.session.tries.isEmpty { words }
       }
-      .foregroundStyle(Theme.ink)
-      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Theme.gutter)
+      .padding(.top, 32)
       .padding(.bottom, 24)
       .page()
     }
-    .background(Theme.paper.ignoresSafeArea())
     .safeAreaInset(edge: .bottom) {
-      VStack(spacing: 4) {
+      VStack(spacing: 6) {
         Button("Done", action: done)
           .buttonStyle(.primary)
           .accessibilityIdentifier("summary.done")
         Button("Practice again", action: again).buttonStyle(.quiet)
       }
       .padding(.horizontal, Theme.gutter)
-      .padding(.vertical, 12)
+      .padding(.vertical, 10)
       .page()
-      .background(Theme.paper.opacity(0.96).ignoresSafeArea())
     }
     .sensoryFeedback(.success, trigger: appeared && model.session.triesUsed > 0)
-    .onAppear { appeared = true }
+    .onAppear {
+      withAnimation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.2).delay(0.15)) {
+        appeared = true
+      }
+    }
+  }
+
+  private var hero: some View {
+    VStack(spacing: 16) {
+      ZStack {
+        ProgressRing(value: appeared ? clearShare : 0, lineWidth: 16)
+        if let sound = model.sound {
+          SoundBubble(sound: sound, size: 96, filled: true)
+        }
+      }
+      .frame(width: 170, height: 170)
+      Text(title)
+        .font(.system(size: 34, weight: .medium, design: .serif))
+        .multilineTextAlignment(.center)
+        .accessibilityAddTraits(.isHeader)
+    }
+  }
+
+  private var clearShare: Double {
+    let heard = tally.clear + tally.tryAgain + tally.unsure
+    return heard == 0 ? 0 : Double(tally.clear) / Double(heard)
+  }
+
+  private var chips: some View {
+    HStack(spacing: 10) {
+      if tally.clear > 0 { chip("\(tally.clear)", "clear", Theme.clear) }
+      if tally.tryAgain > 0 { chip("\(tally.tryAgain)", "try again", Theme.again) }
+      if tally.unsure > 0 { chip("\(tally.unsure)", "not yet", Theme.accent) }
+      if tally.withoutFeedback > 0 { chip("\(tally.withoutFeedback)", "no feedback", Theme.muted) }
+    }
+  }
+
+  private func chip(_ value: String, _ label: String, _ color: Color) -> some View {
+    VStack(spacing: 2) {
+      Text(value).font(.system(size: 26, weight: .medium, design: .serif)).foregroundStyle(color)
+      Text(label).font(.caption.weight(.medium)).foregroundStyle(Theme.muted)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 12)
+    .accessibilityElement(children: .combine)
+  }
+
+  private var words: some View {
+    VStack(spacing: 0) {
+      ForEach(Array(model.session.tries.enumerated()), id: \.offset) { index, attempt in
+        HStack(spacing: 12) {
+          Image(systemName: symbol(attempt.outcome))
+            .font(.title3)
+            .foregroundStyle(color(attempt.outcome))
+            .frame(width: 28)
+            .accessibilityHidden(true)
+          PracticeWordText(word: attempt.word, highlight: color(attempt.outcome), size: 24)
+            .accessibilityRemoveTraits(.isHeader)
+          Spacer(minLength: 12)
+          Text(label(attempt))
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
+        if index < model.session.tries.count - 1 { Hairline().padding(.leading, 40) }
+      }
+    }
+    .padding(.vertical, 8)
+    .ruled()
   }
 
   private var title: String {
@@ -77,27 +115,10 @@ struct SessionSummaryView: View {
     // Praise for effort unless something was heard clearly (or, with a model that returns
     // them, there were error verdicts to go on).
     if tally.clear + tally.tryAgain == 0 {
-      return name.map { "Thanks for practicing, \($0)." } ?? "Thanks for practicing."
+      return name.map { "Thanks for practicing, \($0)!" } ?? "Thanks for practicing!"
     }
-    if tally.clear >= 7 { return name.map { "Great job, \($0)." } ?? "Great job." }
-    return name.map { "Nice work, \($0)." } ?? "Nice work."
-  }
-
-  private var tallyText: Text {
-    var parts: [Text] = []
-    if tally.clear > 0 { parts.append(Text("\(tally.clear) clear").foregroundStyle(Theme.clear)) }
-    if tally.tryAgain > 0 {
-      parts.append(Text("\(tally.tryAgain) to keep practicing").foregroundStyle(Theme.again))
-    }
-    if tally.unsure > 0 {
-      parts.append(Text("\(tally.unsure) not clear yet").foregroundStyle(Theme.muted))
-    }
-    if tally.withoutFeedback > 0 {
-      parts.append(Text("\(tally.withoutFeedback) without feedback").foregroundStyle(Theme.muted))
-    }
-    guard var text = parts.first else { return Text("No tries this time.") }
-    for part in parts.dropFirst() { text = Text("\(text) · \(part)") }
-    return text
+    if tally.clear >= 7 { return name.map { "Great job, \($0)!" } ?? "Great job!" }
+    return name.map { "Nice work, \($0)!" } ?? "Nice work!"
   }
 
   private func label(_ attempt: PracticeSession.Try) -> String {
@@ -113,6 +134,15 @@ struct SessionSummaryView: View {
       }
       return "Try again"
     case .notCaught, .differentWord: return ""
+    }
+  }
+
+  private func symbol(_ outcome: TryOutcome) -> String {
+    switch outcome {
+    case .clear: "checkmark.circle.fill"
+    case .tryAgain: "arrow.counterclockwise.circle.fill"
+    case .unsure: "circle.dashed"
+    default: "minus.circle"
     }
   }
 
