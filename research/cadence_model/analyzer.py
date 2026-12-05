@@ -197,8 +197,11 @@ class Analyzer:
             response["timing_ms"] = round((time.time() - t0) * 1000)
             return response
         supported = [i for i in req["targets"] if pron[i] in CONSONANTS]
-        feats, _, _ = gop_features(lp, pron, supported, [0] * len(pron)) if supported else ([], None, None)
-        free, _ = free_decode(lp, pron)
+        flap = bool(self.scorer.get("flap_t_equiv", False))  # phase-4 bundles only
+        voicing = bool(self.scorer.get("dental_voicing_equiv", False))  # phase-4 option
+        feats, _, _ = gop_features(lp, pron, supported, [0] * len(pron), flap=flap, voicing=voicing) \
+            if supported else ([], None, None)
+        free, _ = free_decode(lp, pron, flap=flap, voicing=voicing)
         for f in feats:
             fd = free[f["index"]]
             f.update(free_label=fd["label"], free_heard=fd["heard"], free_conf=fd["confidence"])

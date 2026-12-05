@@ -15,9 +15,34 @@ from .lexicon import align, target_labels
 from .phones import PHONES, PHONE_TO_ID, ID_TO_PHONE, CONSONANTS, VOWELS, same_phone
 
 EQUIV = {"T": ("DX",), "D": ("DX",), "R": ("ER",)}
+FLAP_LEFT = frozenset(VOWELS) | {"ER", "R"}
+FLAP_RIGHT = frozenset(VOWELS) | {"ER"}
 
 
-def free_decode(lp, canonical):
+def flap_context(canonical, i):
+    """T between a vowel (or R/ER) and a vowel/ER, where American English flaps it ("theater",
+    "water"). Phase-4 bundles with ``flap_t_equiv`` count a D heard there as the T (the TalkBank
+    truth labels already count intervocalic t->d as correct)."""
+    return (canonical[i] == "T" and 0 < i < len(canonical) - 1 and canonical[i - 1] in FLAP_LEFT
+            and canonical[i + 1] in FLAP_RIGHT)
+
+
+DENTAL = {"TH": "DH", "DH": "TH"}
+
+
+def equivalents(canonical, i, flap=False, voicing=False):
+    """Phones counted as the canonical target. ``voicing`` (phase-4 option ``dental_voicing_equiv``)
+    accepts the other voicing of the dental fricative (TH <-> DH): same tongue placement, which is
+    what the app teaches for both "TH" sounds."""
+    eq = EQUIV.get(canonical[i], ())
+    if flap and flap_context(canonical, i):
+        eq = eq + ("D",)
+    if voicing and canonical[i] in DENTAL:
+        eq = eq + (DENTAL[canonical[i]],)
+    return eq
+
+
+def free_decode(lp, canonical, flap=False, voicing=False):
     hyp = greedy(lp)
     phones = [h["phone"] for h in hyp]
     pairs, _ = align(canonical, phones)
@@ -29,7 +54,9 @@ def free_decode(lp, canonical):
             out[ci] = {"label": "deletion", "heard": None, "confidence": None}
         else:
             h = hyp[hi]
-            ok = same_phone(canonical[ci], h["phone"])
+            ok = same_phone(canonical[ci], h["phone"]) or (
+                flap and flap_context(canonical, ci) and h["phone"] == "D") or (
+                voicing and DENTAL.get(canonical[ci]) == h["phone"])
             out[ci] = {"label": "correct" if ok else "substitution", "heard": h["phone"],
                        "confidence": h["confidence"], "start": h["start"], "end": h["end"]}
     return out, hyp
@@ -111,7 +138,7 @@ def logsumexp(values):
 ALTS = PHONES  # 40 tokens incl. DX
 
 
-def gop_features(lp, canonical, indices, owners=None):
+def gop_features(lp, canonical, indices, owners=None, flap=False, voicing=False):
     """Return per-target feature dicts for canonical positions ``indices``."""
     lp = np.asarray(lp, dtype=np.float32)
     lp_t = torch.from_numpy(lp)
@@ -144,7 +171,7 @@ def gop_features(lp, canonical, indices, owners=None):
         alts = [a for a in ALTS if a != c]
         sub_ll = dict(zip(alts, lls[a0:a1 - 1]))
         del_ll = lls[a1 - 1] if len(canonical) > 1 else -1e9
-        equiv = EQUIV.get(c, ())
+        equiv = equivalents(canonical, i, flap, voicing)
         can_eff = logsumexp([ll_can] + [sub_ll[e] for e in equiv])
         competitors = {a: v for a, v in sub_ll.items() if a not in equiv}
         competitors["<del>"] = del_ll
