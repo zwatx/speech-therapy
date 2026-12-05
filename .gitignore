@@ -31,3 +31,12 @@ work/
 # Vendor Core ML weights exceed GitHub's file limit; see RESOURCE-MANIFEST-v1.json.
 apps/ios-learner/WhisperResources/*.mlmodelc/
 apps/cadence/Cadence.xcodeproj/
+
+# Reports, plans, and working notes stay local (2026-12-04)
+/docs/**/*.md
+/docs/**/*.html
+/.plans/
+/research/audio-head/ANNOTATION_INTAKE_DRAFT.md
+/research/mouth_vision/LABELING.md
+/research/visual-speech/DATASETS.md
+/research/visual-speech/TRUEDEPTH.md
