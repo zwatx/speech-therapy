@@ -1,0 +1,1145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Cadence Pilot Rating</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #F6F2EA; --ink: #1C1A16; --muted: #6B6459; --faint: #A39B8E;
+  --hairline: #E2DBCE; --wash: #EEE8DD; --accent: #BC4219; --accent-wash: #F6E4DA;
+  --on-accent: #FFFFFF; --ok: #2E7A4C; --warn: #8F6200;
+  --serif: ui-serif, "New York", "Iowan Old Style", Charter, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --ipa: "Charis SIL", "Doulos SIL", "Gentium Plus", "Lucida Grande", "Segoe UI", "Arial Unicode MS", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #14120F; --ink: #F3EEE4; --muted: #A79F92; --faint: #6E675C;
+    --hairline: #2E2A24; --wash: #1E1B17; --accent: #F07A52; --accent-wash: #3A2118;
+    --on-accent: #14120F; --ok: #6FCF97; --warn: #E8B64C;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #14120F; --ink: #F3EEE4; --muted: #A79F92; --faint: #6E675C;
+  --hairline: #2E2A24; --wash: #1E1B17; --accent: #F07A52; --accent-wash: #3A2118;
+  --on-accent: #14120F; --ok: #6FCF97; --warn: #E8B64C;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--paper); color: var(--ink);
+  font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+.serif { font-family: var(--serif); }
+
+/* Top bar */
+.bar {
+  position: sticky; top: 0; z-index: 5; background: var(--paper);
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px;
+  padding: 12px 24px; border-bottom: 1px solid var(--hairline);
+}
+.brand { font-family: var(--serif); font-size: 18px; font-weight: 600; white-space: nowrap; }
+.brand span { color: var(--muted); font-weight: 400; }
+.progress-text { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; white-space: nowrap; }
+.progress-text b { color: var(--ink); font-weight: 600; }
+.bar-actions { display: flex; justify-content: flex-end; gap: 4px; align-items: center; }
+.progress-line { position: absolute; left: 0; bottom: -1px; height: 2px; background: var(--ink); width: 0; transition: width .25s ease-out; }
+.practice-flag { background: var(--accent-wash); color: var(--ink); padding: 8px 24px; font-size: 14px; border-bottom: 1px solid var(--hairline); }
+
+.btn {
+  border: 1px solid var(--hairline); background: transparent; border-radius: 999px;
+  padding: 7px 14px; font-size: 14px; line-height: 1.2; white-space: nowrap;
+}
+.btn:hover { background: var(--wash); }
+.btn.quiet { border-color: transparent; color: var(--muted); }
+.btn.quiet:hover { color: var(--ink); }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); padding: 11px 22px; font-size: 16px; font-weight: 600; }
+.btn.primary:hover { opacity: .88; background: var(--ink); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.primary:disabled { background: var(--faint); border-color: var(--faint); }
+
+/* Setup */
+.setup { max-width: 720px; margin: 0 auto; padding: 48px 24px 80px; }
+.setup h1 { font-family: var(--serif); font-weight: 500; font-size: 40px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -.01em; }
+.lede { font-size: 17px; color: var(--muted); margin: 0 0 8px; max-width: 60ch; }
+.privacy { font-size: 15px; margin: 0 0 32px; max-width: 62ch; }
+.privacy b { font-weight: 600; }
+.steps { border-top: 1px solid var(--hairline); margin: 0; padding: 0; list-style: none; }
+.step { display: grid; grid-template-columns: 28px 180px 1fr; gap: 12px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--hairline); }
+.step-n { font-family: var(--serif); color: var(--faint); font-size: 18px; }
+.step-label { font-weight: 600; }
+.step-body { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.step-status { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.text-input {
+  border: 1px solid var(--hairline); background: var(--paper); border-radius: 8px;
+  padding: 8px 10px; min-width: 0; width: 220px;
+}
+.text-input:focus { border-color: var(--ink); outline: none; }
+.report { margin: 24px 0 0; padding: 0; list-style: none; font-size: 15px; }
+.report li { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 6px 0; }
+.report .mark { font-weight: 700; text-align: center; }
+.report .ok .mark { color: var(--ok); }
+.report .warn .mark { color: var(--warn); }
+.report .error .mark { color: var(--accent); }
+.report .detail { display: block; color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 28px 0 0; }
+.check { display: inline-flex; gap: 8px; align-items: center; font-size: 15px; color: var(--muted); cursor: pointer; }
+.check input { accent-color: var(--ink); width: 16px; height: 16px; }
+.section-h { font-family: var(--serif); font-weight: 500; font-size: 22px; margin: 56px 0 4px; }
+.section-p { color: var(--muted); margin: 0 0 12px; font-size: 15px; max-width: 62ch; }
+.saved { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hairline); }
+.saved li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--hairline); font-size: 15px; }
+.saved .who { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.saved .who small { display: block; color: var(--muted); font-size: 13px; }
+
+/* Rating */
+.rate { display: grid; grid-template-columns: minmax(0, 1fr) 248px; gap: 48px; max-width: 1200px; margin: 0 auto; padding: 20px 32px 40px; }
+.rate-main { min-width: 0; max-width: 820px; width: 100%; justify-self: center; }
+.item-meta { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.item-state { color: var(--muted); }
+.item-state.is-rated { color: var(--ok); }
+.word {
+  font-family: var(--serif); font-weight: 500; font-size: clamp(64px, 8vw, 116px);
+  line-height: 1.05; letter-spacing: -.015em; margin: 12px 0 4px; overflow-wrap: anywhere;
+  min-height: 1.1em;
+}
+.word .t { color: var(--accent); text-decoration: underline; text-decoration-thickness: .045em; text-underline-offset: .12em; }
+.target { font-size: 17px; color: var(--muted); margin: 0 0 16px; }
+.target b { font-family: var(--ipa); color: var(--ink); font-weight: 600; font-size: 20px; }
+.player { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: center; padding: 4px 0 16px; border-bottom: 1px solid var(--hairline); }
+.play {
+  width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--ink); color: var(--paper);
+  display: grid; place-items: center; padding: 0;
+}
+.play:hover { opacity: .88; }
+.play svg { width: 22px; height: 22px; }
+.wave-wrap { position: relative; height: 64px; cursor: pointer; min-width: 0; }
+.wave-wrap canvas { width: 100%; height: 100%; display: block; }
+.play-info { text-align: right; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1.4; min-width: 84px; }
+.play-info b { color: var(--ink); font-weight: 600; }
+.audio-error { color: var(--accent); font-size: 14px; }
+
+.fields { margin: 4px 0 0; }
+.field { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+.field-label { font-size: 14px; color: var(--muted); }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.opt {
+  display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--hairline);
+  background: transparent; border-radius: 999px; padding: 6px 14px 6px 6px; font-size: 15px; line-height: 1.2;
+}
+.opt:hover { background: var(--wash); }
+.opt[aria-checked="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.opt.sep { margin-left: 10px; }
+.key {
+  display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px;
+  font: 600 12px/1 var(--mono); background: var(--wash); color: var(--muted);
+}
+.opt[aria-checked="true"] .key { background: transparent; color: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--paper) 45%, transparent); }
+.ipa-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip {
+  border: 1px solid var(--hairline); background: transparent; border-radius: 8px; min-width: 38px; height: 34px;
+  padding: 0 8px; font: 19px/1 var(--ipa);
+}
+.chip:hover { background: var(--wash); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.ipa-input { width: 120px; font-family: var(--ipa); font-size: 18px; padding: 5px 10px; }
+.field.off .ipa-row { opacity: .35; }
+.field.off .chip, .field.off .ipa-input { pointer-events: none; }
+.notes-input { width: 100%; }
+
+.nav { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.msg { flex: 1; min-width: 0; min-height: 1.5em; font-size: 14px; color: var(--muted); text-align: right; }
+.msg.attn { color: var(--accent); }
+
+.legend { font-size: 14px; position: sticky; top: 84px; align-self: start; }
+.legend h2 { font-family: var(--serif); font-weight: 500; font-size: 18px; margin: 4px 0 10px; }
+.legend .groups { display: grid; gap: 0; }
+.legend dl { margin: 0; display: grid; grid-template-columns: 64px 1fr; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.legend dt { display: flex; gap: 3px; justify-content: flex-end; }
+.legend dd { margin: 0; color: var(--muted); }
+.legend .note { margin-top: 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+
+.done { max-width: 640px; margin: 0 auto; padding: 72px 24px; }
+.done h1 { font-family: var(--serif); font-weight: 500; font-size: 40px; margin: 0 0 12px; }
+.done p { color: var(--muted); font-size: 17px; margin: 0 0 24px; }
+.done .row { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 8px); opacity: 0;
+  background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 10px; font-size: 14px;
+  transition: opacity .15s, transform .15s; pointer-events: none; max-width: calc(100vw - 32px);
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (max-width: 1080px) {
+  .rate { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 24px 24px 48px; }
+  .legend { position: static; border-top: 1px solid var(--hairline); padding-top: 16px; }
+  .legend .groups { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); column-gap: 24px; align-items: start; }
+  .legend dl { align-content: start; }
+}
+@media (max-width: 720px) {
+  .bar { grid-template-columns: 1fr auto; padding: 10px 16px; }
+  .bar .progress-text { grid-column: 1 / -1; grid-row: 2; }
+  .setup { padding: 32px 16px 64px; }
+  .step { grid-template-columns: 24px 1fr; }
+  .step-body { grid-column: 2; }
+  .rate { padding: 16px; }
+  .field { grid-template-columns: 1fr; gap: 8px; }
+  .player { grid-template-columns: 48px 1fr; }
+  .play-info { grid-column: 1 / -1; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .progress-line, .toast { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="bar" id="bar">
+  <div class="brand">Cadence <span>pilot rating</span></div>
+  <div class="progress-text" id="progressText" aria-live="polite"></div>
+  <div class="bar-actions">
+    <button class="btn quiet" id="toSetup" hidden>Setup</button>
+    <button class="btn quiet" id="exportCsv" hidden title="Download a CSV copy for your own records">CSV</button>
+    <button class="btn" id="exportJson" hidden title="Download the ratings file (Ctrl or ⌘ + S)">Export ratings</button>
+    <button class="btn quiet" id="endPractice" hidden>End practice</button>
+    <button class="btn quiet" id="themeBtn" aria-label="Color theme">Theme: auto</button>
+  </div>
+  <div class="progress-line" id="progressLine"></div>
+</header>
+<div class="practice-flag" id="practiceFlag" hidden>Practice round. These are synthetic tones and hiss, not child audio. There are no right answers, and nothing you choose here is saved or exported.</div>
+
+<main>
+<!-- Setup -->
+<section class="setup" id="setupView">
+  <h1>Rate pilot recordings</h1>
+  <p class="lede">Listen to each try and record what you hear on the target sound. Items come in a shuffled order, and the page hides who said them and how the app scored them.</p>
+  <p class="privacy"><b>Audio stays on this computer.</b> This page makes no network requests. It reads the folder you choose, keeps your ratings in this browser, and writes files only when you press Export.</p>
+
+  <ol class="steps">
+    <li class="step">
+      <span class="step-n">1</span><span class="step-label">Your rater ID</span>
+      <div class="step-body">
+        <input class="text-input" id="raterId" placeholder="For example SLP-A" autocomplete="off" spellcheck="false" maxlength="40" aria-label="Rater ID">
+        <span class="step-status" id="raterStatus">Use the ID the study lead gave you.</span>
+      </div>
+    </li>
+    <li class="step">
+      <span class="step-n">2</span><span class="step-label">Listening folder</span>
+      <div class="step-body">
+        <button class="btn" id="pickFolder">Choose folder…</button>
+        <input type="file" id="folderInput" webkitdirectory directory multiple hidden>
+        <span class="step-status" id="folderStatus">The listening folder supplied by the study lead.</span>
+      </div>
+    </li>
+    <li class="step"><span class="step-n">3</span><span class="step-label">Confirm plan ID</span><span class="step-status" id="planStatus" style="overflow-wrap:anywhere">Check the ID with the study lead before starting.</span></li>
+  </ol>
+
+  <ul class="report" id="report" aria-live="polite"></ul>
+
+  <div class="start-row">
+    <button class="btn primary" id="startBtn" disabled>Start rating</button>
+    <label class="check"><input type="checkbox" id="autoplay" checked> Play each recording when it opens</label>
+  </div>
+
+  <h2 class="section-h">Practice first</h2>
+  <p class="section-p">Five practice items let you learn the keys before the real set. They use synthetic tones and hiss that the page makes itself, no child audio. Nothing from practice is saved.</p>
+  <button class="btn" id="practiceBtn">Start practice</button>
+
+</section>
+
+<!-- Rating -->
+<section class="rate" id="rateView" hidden>
+  <div class="rate-main">
+    <div class="item-meta"><span id="itemPos"></span><span class="item-state" id="itemState"></span></div>
+    <div class="word" id="word" aria-live="polite"></div>
+    <p class="target" id="target"></p>
+
+    <div class="player">
+      <button class="play" id="playBtn" aria-label="Play (Space)"></button>
+      <div class="wave-wrap" id="waveWrap" title="Click to play from here"><canvas id="wave" aria-hidden="true"></canvas></div>
+      <div class="play-info" id="playInfo"></div>
+    </div>
+
+    <div class="fields">
+      <div class="field">
+        <span class="field-label" id="lblVerdict">Target sound</span>
+        <div class="opts" role="radiogroup" aria-labelledby="lblVerdict" id="verdictOpts"></div>
+      </div>
+      <div class="field" id="ipaField">
+        <span class="field-label" id="lblIpa">Heard (optional)</span>
+        <div class="ipa-row">
+          <span id="ipaChips" class="ipa-row" aria-labelledby="lblIpa"></span>
+          <input class="text-input ipa-input" id="ipaInput" aria-labelledby="lblIpa" placeholder="IPA" autocomplete="off" spellcheck="false" maxlength="24">
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label" id="lblWord">Word said</span>
+        <div class="opts" role="radiogroup" aria-labelledby="lblWord" id="wordOpts"></div>
+      </div>
+      <div class="field">
+        <span class="field-label" id="lblConf">Confidence</span>
+        <div class="opts" role="radiogroup" aria-labelledby="lblConf" id="confOpts"></div>
+      </div>
+      <div class="field">
+        <span class="field-label"><label for="notesInput">Notes (optional)</label></span>
+        <input class="text-input notes-input" id="notesInput" autocomplete="off" maxlength="500" placeholder="Press N to type, Enter to go on">
+      </div>
+    </div>
+
+    <div class="nav">
+      <button class="btn" id="prevBtn">← Back</button>
+      <button class="btn quiet" id="nextUnratedBtn">Next unrated (J)</button>
+      <div class="msg" id="msg" role="status"></div>
+      <button class="btn primary" id="nextBtn">Next ↵</button>
+    </div>
+  </div>
+
+  <aside class="legend" aria-label="Keyboard keys">
+    <h2>Keys</h2>
+    <div class="groups">
+      <dl>
+        <dt><span class="key">Space</span></dt><dd>Play or stop</dd>
+        <dt><span class="key">R</span></dt><dd>Replay from the start</dd>
+      </dl>
+      <dl>
+        <dt><span class="key">1</span></dt><dd>Correct</dd>
+        <dt><span class="key">2</span></dt><dd>Distortion</dd>
+        <dt><span class="key">3</span></dt><dd>Substitution</dd>
+        <dt><span class="key">4</span></dt><dd>Omission</dd>
+        <dt><span class="key">5</span></dt><dd>No target verdict</dd>
+        <dt><span class="key">0</span></dt><dd>Not usable</dd>
+      </dl>
+      <dl>
+        <dt><span class="key">A</span></dt><dd>Word as prompted</dd>
+        <dt><span class="key">D</span></dt><dd>Different word</dd>
+        <dt><span class="key">C</span></dt><dd>Word unclear</dd>
+        <dt><span class="key">S</span> <span class="key">U</span></dt><dd>Sure or unsure</dd>
+      </dl>
+      <dl>
+        <dt><span class="key">I</span></dt><dd>Type what you heard</dd>
+        <dt><span class="key">N</span></dt><dd>Type a note</dd>
+        <dt><span class="key">Esc</span></dt><dd>Leave a text box</dd>
+      </dl>
+      <dl>
+        <dt><span class="key">↵</span></dt><dd>Next item</dd>
+        <dt><span class="key">←</span> <span class="key">→</span></dt><dd>Back or forward</dd>
+        <dt><span class="key">J</span></dt><dd>Next unrated item</dd>
+      </dl>
+    </div>
+    <p class="note">Listen from start to finish, then choose word said and confidence. Use 5 for a usable different or unclear word with no target verdict. Use 0 for no speech, cut off, or noise.</p>
+  </aside>
+</section>
+
+<!-- Done -->
+<section class="done" id="doneView" hidden>
+  <h1 id="doneTitle">All items rated</h1>
+  <p id="doneText">Export your ratings and send the JSON file to the study lead. Your ratings stay saved in this browser too.</p>
+  <div class="row">
+    <button class="btn primary" id="doneExport">Export ratings</button>
+    <button class="btn" id="doneCsv">Download CSV</button>
+    <button class="btn quiet" id="doneReview">Review items</button>
+  </div>
+</section>
+</main>
+
+<audio id="audio" preload="auto"></audio>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+(() => {
+  const PLAN_SCHEMA = "cadence-pilot-listening/1";
+  const RATINGS_SCHEMA = "cadence-pilot-ratings/1.1";
+  const STORE_PREFIX = "cadence-pilot-rating/v1.1/";
+  const PREFS_KEY = "cadence-pilot-rating/prefs";
+
+  const VERDICTS = [
+    { key: "1", value: "correct", label: "Correct" },
+    { key: "2", value: "distortion", label: "Distortion" },
+    { key: "3", value: "substitution", label: "Substitution" },
+    { key: "4", value: "omission", label: "Omission" },
+  ];
+  const WORD_SAID = [
+    { key: "a", value: "as_prompted", label: "As prompted" },
+    { key: "d", value: "different_word", label: "Different word" },
+    { key: "c", value: "unclear", label: "Unclear" },
+  ];
+  const CONFIDENCE = [
+    { key: "s", value: "sure", label: "Sure" },
+    { key: "u", value: "unsure", label: "Unsure" },
+  ];
+  // Common S/Z substitutions and distortions; the target's own set comes first.
+  const IPA = {
+    S: ["θ", "s̪", "ɬ", "ʃ", "ç", "t", "ʦ", "z", "h"],
+    Z: ["ð", "z̪", "ɮ", "ʒ", "d", "ʣ", "s"],
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+  // ---------- storage (never fatal: private windows can block it) ----------
+  let storageOk = true;
+  function storeGet(key) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { storageOk = false; return null; }
+  }
+  function storeSet(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { storageOk = false; return false; }
+  }
+  const sessionKey = (planId, raterId) => STORE_PREFIX + encodeURIComponent(planId) + "/" + encodeURIComponent(raterId);
+
+  const prefs = Object.assign({ theme: "auto", autoplay: true, rater: "" }, storeGet(PREFS_KEY) || {});
+  const savePrefs = () => storeSet(PREFS_KEY, prefs);
+
+  // ---------- theme ----------
+  function applyTheme() {
+    if (prefs.theme === "auto") document.documentElement.removeAttribute("data-theme");
+    else document.documentElement.setAttribute("data-theme", prefs.theme);
+    $("themeBtn").textContent = "Theme: " + prefs.theme;
+    if (state.view === "rate") drawWave();
+  }
+  $("themeBtn").addEventListener("click", () => {
+    prefs.theme = { auto: "light", light: "dark", dark: "auto" }[prefs.theme] || "auto";
+    savePrefs(); applyTheme();
+  });
+
+  // ---------- app state ----------
+  const state = {
+    view: "setup",
+    plan: null,         // parsed plan JSON
+    resolved: null,     // result of matching plan to files
+    session: null,      // active rating session
+  };
+
+  // ---------- toast ----------
+  let toastTimer = 0;
+  function toast(text) {
+    const t = $("toast"); t.textContent = text; t.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  // ---------- loading files ----------
+  async function directoryEntries(dir) {
+    const entries = [];
+    for await (const [path, handle] of dir.entries()) {
+      entries.push({path, file: handle.kind === "file" ? await handle.getFile() : null});
+    }
+    return entries;
+  }
+
+  $("pickFolder").addEventListener("click", async () => {
+    if (window.showDirectoryPicker) {
+      try {
+        const dir = await window.showDirectoryPicker({ id: "cadence-pilot-listening", mode: "read" });
+        await setFolder(directoryEntries(dir));
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        $("folderInput").click(); // picker blocked (e.g. some file:// setups): fall back
+      }
+    } else {
+      $("folderInput").click();
+    }
+  });
+  $("folderInput").addEventListener("change", (e) => {
+    const list = Array.from(e.target.files || []);
+    setFolder(list.map(file => ({
+      path: file.webkitRelativePath.split("/").slice(1).join("/") || file.name, file
+    })));
+    e.target.value = "";
+  });
+
+  async function sha256(data) {
+    const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+    return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  let selection = 0;
+  async function setFolder(selectionEntries) {
+    const gen = ++selection;
+    state.problem = "";
+    state.plan = null;
+    state.resolved = null;
+    state.session = null;
+    releaseAudio();
+    $("folderStatus").textContent = "Checking listening folder…";
+    $("planStatus").textContent = "";
+    refreshSetup();
+    try {
+      const entries = await selectionEntries;
+      if (gen !== selection) return;
+      const files = new Map(entries.map(e => [e.path, e.file]));
+      const manifest = files.get("listening.json");
+      if (!manifest) throw Error("Choose the folder containing listening.json.");
+      let plan;
+      try { plan = JSON.parse(await manifest.text()); } catch { throw Error("The listening manifest could not be read."); }
+      if (plan?.schema !== PLAN_SCHEMA || !["primary", "second"].includes(plan.rater_role))
+        throw Error("The listening manifest has an unsupported schema or rater role.");
+      if (!Array.isArray(plan.items) || !plan.items.length) throw Error("The plan has no items.");
+      if (Object.keys(plan).length !== 4 || typeof plan.plan_id !== "string" ||
+          !new RegExp("^" + plan.rater_role + "-[0-9]+-[0-9a-f]{64}-[0-9a-f]{64}$").test(plan.plan_id))
+        throw Error("The manifest has unexpected fields or plan ID.");
+      for (const [index, i] of plan.items.entries()) {
+        if (!i || Object.keys(i).length !== 6 || i.item_id !== "R" + String(index + 1).padStart(4, "0") ||
+            typeof i.word !== "string" || !i.word.trim() || !Array.isArray(i.pronunciation) ||
+            !i.pronunciation.every(p => typeof p === "string") || !Number.isInteger(i.target_index) ||
+            !["S", "Z"].includes(i.target_phone) || i.pronunciation[i.target_index] !== i.target_phone ||
+            !/^[0-9a-f]{64}$/.test(i.sha256)) throw Error("The plan has invalid or repeated items.");
+      }
+      const binding = [plan.rater_role, plan.items.map(i => [i.item_id, i.word, i.pronunciation, i.target_index, i.target_phone, i.sha256])];
+      const digest = await sha256(new TextEncoder().encode(JSON.stringify(binding)));
+      if (typeof plan.plan_id !== "string" || !plan.plan_id.endsWith("-" + digest))
+        throw Error("The prompts or recording identifiers differ from the frozen plan.");
+      const items = [];
+      for (const item of plan.items) {
+        if (gen !== selection) return;
+        const file = files.get(item.item_id + ".wav");
+        if (!file) throw Error("Missing recording for " + item.item_id + ".");
+        if (await sha256(await file.arrayBuffer()) !== item.sha256) throw Error("Recording differs from the frozen plan for " + item.item_id + ".");
+        items.push({item, file, pronunciation: item.pronunciation});
+      }
+      if (files.size !== items.length + 1 || files.size !== entries.length)
+        throw Error("The folder contains files outside the listening plan.");
+      if (gen !== selection) return;
+      state.plan = plan;
+      state.resolved = {items};
+      $("folderStatus").textContent = items.length + " recordings verified";
+      $("planStatus").textContent = plan.plan_id;
+    } catch (err) {
+      if (gen !== selection) return;
+      $("folderStatus").textContent = "Folder check failed";
+      state.problem = err instanceof Error && err.constructor === Error ? err.message : "The listening folder could not be verified.";
+    }
+    refreshSetup();
+  }
+
+  const profileKey = "cadence-pilot-rating/profile";
+  $("raterId").value = storeGet(profileKey) || "";
+  $("raterId").readOnly = !!storeGet(profileKey);
+  $("raterId").addEventListener("input", refreshSetup);
+  $("autoplay").checked = !!prefs.autoplay;
+  $("autoplay").addEventListener("change", () => { prefs.autoplay = $("autoplay").checked; savePrefs(); });
+
+  function refreshSetup() {
+    const rater = $("raterId").value.trim();
+    const report = [];
+    const owner = storeGet(profileKey);
+    const canStart = !!(storageOk && rater && state.resolved && (!owner || owner === rater));
+    $("raterStatus").textContent = $("raterId").readOnly ? "This browser profile belongs to this rater." : "Use your own protected browser profile.";
+    if (state.problem) report.push({level: "error", text: state.problem});
+    if (!storageOk) report.push({level: "error", text: "Enable browser storage to rate."});
+    const saved = canStart && storeGet(sessionKey(state.plan.plan_id, rater));
+    const done = saved ? Object.values(saved.ratings).filter(isComplete).length : 0;
+    if (done) report.push({level: "ok", text: `Resuming: ${done} items already rated`});
+    $("startBtn").textContent = saved ? "Resume rating" : "Start rating";
+    const ul = $("report"); ul.textContent = "";
+    for (const r of report) {
+      const li = document.createElement("li"); li.className = r.level;
+      const mark = document.createElement("span"); mark.className = "mark";
+      mark.textContent = r.level === "ok" ? "✓" : r.level === "warn" ? "!" : "×";
+      mark.setAttribute("aria-label", r.level === "ok" ? "OK" : r.level === "warn" ? "Warning" : "Problem");
+      const body = document.createElement("span"); body.textContent = r.text;
+      if (r.detail) { const d = document.createElement("span"); d.className = "detail"; d.textContent = r.detail; body.appendChild(d); }
+      li.append(mark, body); ul.appendChild(li);
+    }
+    $("startBtn").disabled = !canStart;
+  }
+
+  // ---------- sessions ----------
+  function blankRating() {
+    return { usable: null, word_said: null, play_attempted: false, verdict: null, heard_ipa: "", confidence: null, notes: "", plays: 0, rated_at: null };
+  }
+  function isComplete(r) {
+    if (!r || !WORD_SAID.some(o => o.value === r.word_said) ||
+        !CONFIDENCE.some(o => o.value === r.confidence) || r.play_attempted !== true ||
+        !Number.isSafeInteger(r.plays) || r.plays < 0) return false;
+    if (r.usable === false) return r.verdict === null;
+    return r.usable === true && r.plays > 0 && (r.word_said === "as_prompted"
+      ? VERDICTS.some(o => o.value === r.verdict) : r.verdict === null);
+  }
+
+  function startSession(practice) {
+    stopAudio();
+    let session;
+    if (practice) {
+      session = {
+        practice: true, plan_id: "practice", rater_id: "practice", rater_role: "practice", started_at: now(),
+        entries: makePracticeItems(), ratings: {}, cursor: 0, timing: [],
+      };
+    } else {
+      const rater = $("raterId").value.trim();
+      const owner = storeGet(profileKey);
+      if (!state.resolved || !rater || (owner && owner !== rater)) return;
+      if (!storeSet(profileKey, rater)) { refreshSetup(); return; }
+      $("raterId").readOnly = true;
+      const plan = state.plan;
+      const key = sessionKey(plan.plan_id, rater);
+      const saved = storeGet(key);
+      const entries = state.resolved.items;
+      session = {
+        practice: false, key, plan_id: plan.plan_id, rater_id: rater, rater_role: plan.rater_role || "primary",
+        started_at: (saved && saved.started_at) || now(),
+        entries, ratings: (saved && saved.ratings) || {}, cursor: 0, timing: (saved && saved.timing) || [],
+      };
+      session.order = state.resolved.items.map((x) => ({ item_id: x.item.item_id }));
+      const firstOpen = entries.findIndex((x) => !isComplete(session.ratings[x.item.item_id]));
+      session.cursor = firstOpen >= 0 ? firstOpen : Math.min((saved && saved.cursor) || 0, entries.length - 1);
+    }
+
+    state.session = session;
+    if (!practice) persist();
+    showView("rate");
+    openItem(session.cursor);
+  }
+
+  function persist() {
+    const s = state.session;
+    if (!s || s.practice) return;
+    const ok = storeSet(s.key, {
+      started_at: s.started_at, ratings: s.ratings, cursor: s.cursor, timing: s.timing.slice(-60),
+    });
+    if (!ok && !s.warnedStorage) {
+      s.warnedStorage = true;
+      toast("Autosave failed in this window. Export your ratings to keep them.");
+    }
+  }
+
+  // ---------- views ----------
+  function showView(view) {
+    clearTimeout(toastTimer);
+    $("toast").classList.remove("show");
+    state.view = view;
+    $("setupView").hidden = view !== "setup";
+    $("rateView").hidden = view !== "rate";
+    $("doneView").hidden = view !== "done";
+    const s = state.session;
+    const inSession = view !== "setup" && s;
+    $("toSetup").hidden = !inSession || s.practice;
+    $("exportJson").hidden = !inSession || s.practice;
+    $("exportCsv").hidden = !inSession || s.practice;
+    $("endPractice").hidden = !(inSession && s.practice);
+    $("practiceFlag").hidden = !(inSession && s.practice);
+    $("progressLine").hidden = view === "setup";
+    if (view === "setup") { releaseAudio(); state.session = null; $("progressText").textContent = ""; $("progressLine").style.width = "0"; refreshSetup(); }
+    else updateProgress();
+    window.scrollTo(0, 0);
+  }
+  $("toSetup").addEventListener("click", () => { persist(); showView("setup"); });
+  $("endPractice").addEventListener("click", () => { state.session = null; showView("setup"); });
+  $("startBtn").addEventListener("click", () => startSession(false));
+  $("practiceBtn").addEventListener("click", () => startSession(true));
+
+  function counts() {
+    const s = state.session;
+    const total = s.entries.length;
+    const done = s.entries.filter((e) => isComplete(s.ratings[e.item.item_id])).length;
+    return { total, done };
+  }
+  function median(xs) {
+    const a = [...xs].sort((x, y) => x - y); const m = a.length >> 1;
+    return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+  }
+  function updateProgress() {
+    const s = state.session; if (!s) return;
+    const { total, done } = counts();
+    let eta = "";
+    const left = total - done;
+    if (left === 0) eta = "all done";
+    else if (s.timing.length >= 3) {
+      const secs = median(s.timing.slice(-30)) * left;
+      eta = secs < 90 ? "about 1 min left" : secs < 5400 ? `about ${Math.round(secs / 60)} min left` : `about ${(secs / 3600).toFixed(1)} h left`;
+    } else eta = "time left shows after a few items";
+    $("progressText").innerHTML = "";
+    const b = document.createElement("b"); b.textContent = `${done} of ${total}`;
+    $("progressText").append(b, document.createTextNode(` rated · ${eta}`));
+    $("progressLine").style.width = total ? (100 * done / total) + "%" : "0";
+  }
+
+  // ---------- word display ----------
+  // Map the target phone (an index into the pronunciation) onto the letters that spell it.
+  function graphemes(word) {
+    const w = word.toLowerCase(); const out = [];
+    for (let i = 0; i < w.length; i++) {
+      const c = w[i], n = w[i + 1] || "", n2 = w[i + 2] || "";
+      if (c === "s" && n === "h") { i++; continue; }
+      if (c === "s" && n === "s") { out.push({ start: i, len: 2, phones: "S Z" }); i++; continue; }
+      if (c === "s" && n === "c" && /[eiy]/.test(n2)) { out.push({ start: i, len: 2, phones: "S" }); i++; continue; }
+      if (c === "s") { out.push({ start: i, len: 1, phones: "S Z" }); continue; }
+      if (c === "z" && n === "z") { out.push({ start: i, len: 2, phones: "Z" }); i++; continue; }
+      if (c === "z") { out.push({ start: i, len: 1, phones: "Z S" }); continue; }
+      if (c === "x") { out.push({ start: i, len: 1, phones: "S Z" }); continue; }
+      if (c === "c" && /[eiy]/.test(n)) { out.push({ start: i, len: 1, phones: "S" }); continue; }
+    }
+    return out;
+  }
+  function targetSpan(word, phone, pronunciation, targetIndex) {
+    const gs = graphemes(word);
+    if (Array.isArray(pronunciation) && Number.isInteger(targetIndex) && pronunciation[targetIndex] === phone) {
+      const sib = pronunciation.map((p, i) => (p === "S" || p === "Z") ? i : -1).filter((i) => i >= 0);
+      const k = sib.indexOf(targetIndex);
+      if (sib.length === gs.length && k >= 0 && gs[k].phones.split(" ").includes(phone)) return gs[k];
+    }
+    const fits = gs.filter((g) => g.phones.split(" ")[0] === phone);
+    if (fits.length === 1) return fits[0];
+    const loose = gs.filter((g) => g.phones.split(" ").includes(phone));
+    return loose.length === 1 ? loose[0] : null;
+  }
+  function renderWord(entry) {
+    const { word, target_phone, target_index } = entry.item;
+    const el = $("word"); el.textContent = "";
+    const span = targetSpan(word, target_phone, entry.pronunciation, target_index);
+    if (!span) { el.textContent = word; return; }
+    const t = document.createElement("span"); t.className = "t"; t.textContent = word.slice(span.start, span.start + span.len);
+    el.append(word.slice(0, span.start), t, word.slice(span.start + span.len));
+  }
+
+  // ---------- options ----------
+  function buildOpts(container, opts, onPick, extra) {
+    container.textContent = "";
+    const all = extra ? [...opts, extra] : opts;
+    for (const o of all) {
+      const b = document.createElement("button");
+      b.className = "opt" + (o === extra ? " sep" : ""); b.type = "button";
+      b.setAttribute("role", "radio"); b.dataset.value = o.value;
+      const k = document.createElement("span"); k.className = "key"; k.textContent = o.key.toUpperCase();
+      b.append(k, document.createTextNode(o.label));
+      b.addEventListener("click", () => onPick(o.value));
+      container.appendChild(b);
+    }
+  }
+  const UNUSABLE = { key: "0", value: "__unusable", label: "Not usable" };
+  buildOpts($("verdictOpts"), [...VERDICTS, {key: "5", value: "__no_verdict", label: "No target verdict"}], (v) => setVerdict(v), UNUSABLE);
+  buildOpts($("wordOpts"), WORD_SAID, (v) => setWordSaid(v));
+  buildOpts($("confOpts"), CONFIDENCE, (v) => setConfidence(v));
+
+  function mark(container, value) {
+    for (const b of container.children) b.setAttribute("aria-checked", String(b.dataset.value === value));
+  }
+
+  // ---------- item ----------
+  const cur = () => {
+    const s = state.session; const e = s.entries[s.cursor];
+    return { s, e, r: s.ratings[e.item.item_id] };
+  };
+
+  function openItem(i) {
+    const s = state.session;
+    s.cursor = Math.max(0, Math.min(i, s.entries.length - 1));
+    s.ratings[s.entries[s.cursor].item.item_id] ??= blankRating();
+    s.openedAt = performance.now();
+    const { e, r } = cur();
+    s.wasComplete = isComplete(r);
+    $("itemPos").textContent = `Item ${s.cursor + 1} of ${s.entries.length}` + (s.practice ? "" : ` · ${e.item.item_id}`);
+    renderWord(e);
+    const ph = e.item.target_phone === "Z" ? "z" : "s";
+    $("target").innerHTML = "";
+    const b = document.createElement("b"); b.textContent = `/${ph}/`;
+    $("target").append(document.createTextNode("Rate the target sound "), b);
+    // IPA chips for this target
+    const chips = $("ipaChips"); chips.textContent = "";
+    for (const sym of IPA[e.item.target_phone]) {
+      const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = sym;
+      c.setAttribute("aria-label", "Heard " + sym);
+      c.addEventListener("click", () => setIpa(r.heard_ipa === sym ? "" : sym));
+      chips.appendChild(c);
+    }
+    $("notesInput").value = r.notes || "";
+    $("ipaInput").value = r.heard_ipa || "";
+    setMsg("");
+    renderRating();
+    loadAudio(e);
+    persist();
+  }
+
+  function renderRating() {
+    const { s, r } = cur();
+    mark($("verdictOpts"), r.usable === false ? "__unusable" : r.usable && !r.verdict ? "__no_verdict" : r.verdict);
+    mark($("wordOpts"), r.word_said);
+    mark($("confOpts"), r.confidence);
+    const ipaOn = r.usable === true && (r.verdict === "distortion" || r.verdict === "substitution");
+    $("ipaField").classList.toggle("off", !ipaOn);
+    $("ipaInput").disabled = !ipaOn;
+    for (const c of $("ipaChips").children) { c.setAttribute("aria-pressed", String(c.textContent === r.heard_ipa)); c.disabled = !ipaOn; }
+    const st = $("itemState");
+    st.textContent = isComplete(r) ? (s.practice ? "Answered" : "Rated · saved") : "Not rated yet";
+    st.classList.toggle("is-rated", isComplete(r));
+    $("prevBtn").disabled = s.cursor === 0;
+    renderPlayInfo();
+    updateProgress();
+  }
+
+  function changed() {
+    const { s, r } = cur();
+    if (isComplete(r)) {
+      r.rated_at = now();
+      if (!s.wasComplete) {
+        const secs = (performance.now() - s.openedAt) / 1000;
+        s.timing.push(Math.max(1, Math.min(90, secs)));
+        s.wasComplete = true;
+      }
+    } else { r.rated_at = null; s.wasComplete = false; }
+    renderRating();
+    persist();
+  }
+
+  function setVerdict(v) {
+    const { r } = cur();
+    r.usable = v !== "__unusable";
+    r.verdict = v.startsWith("__") ? null : v;
+    setMsg("");
+    changed();
+  }
+  function setWordSaid(v) {
+    const { r } = cur();
+    r.word_said = v;
+    if (v !== "as_prompted") r.verdict = null;
+    changed();
+  }
+  function setConfidence(v) { const { r } = cur(); r.confidence = v; changed(); }
+  function setIpa(v) { const { r } = cur(); r.heard_ipa = v; $("ipaInput").value = v; changed(); }
+  $("ipaInput").addEventListener("input", () => { const { r } = cur(); r.heard_ipa = $("ipaInput").value.trim(); changed(); });
+  $("notesInput").addEventListener("input", () => { const { r } = cur(); r.notes = $("notesInput").value; changed(); });
+
+  function setMsg(text, attn) { const m = $("msg"); m.textContent = text; m.classList.toggle("attn", !!attn); }
+
+  function next() {
+    const { s, r } = cur();
+    if (!isComplete(r)) {
+      let hint = "Choose a target verdict, or 0 for an unusable recording.";
+      if (!r.play_attempted || (r.usable !== false && !r.plays)) hint = "Listen from start to finish with Space or R.";
+      else if (!r.word_said) hint = "Choose the word you heard with A, D or C.";
+      else if (!r.confidence) hint = "Choose your confidence with S or U.";
+      else if (r.word_said !== "as_prompted") hint = "Use 5 for a usable different or unclear word, or 0 for an unusable recording.";
+      setMsg(hint, true);
+      return;
+    }
+    persist();
+    if (s.cursor < s.entries.length - 1) openItem(s.cursor + 1);
+    else finishOrJump();
+  }
+  function finishOrJump() {
+    const s = state.session;
+    const open = s.entries.findIndex((e) => !isComplete(s.ratings[e.item.item_id]));
+    if (open >= 0) { openItem(open); setMsg("Back to the first item you haven't rated yet."); return; }
+    showDone();
+  }
+  function nextUnrated() {
+    const s = state.session; const n = s.entries.length;
+    for (let k = 1; k <= n; k++) {
+      const i = (s.cursor + k) % n;
+      if (!isComplete(s.ratings[s.entries[i].item.item_id])) { openItem(i); return; }
+    }
+    setMsg("Every item is rated.");
+  }
+  $("nextBtn").addEventListener("click", next);
+  $("prevBtn").addEventListener("click", () => { const s = state.session; if (s.cursor > 0) openItem(s.cursor - 1); });
+  $("nextUnratedBtn").addEventListener("click", nextUnrated);
+
+  function showDone() {
+    releaseAudio();
+    const s = state.session;
+    showView("done");
+    if (s.practice) {
+      $("doneTitle").textContent = "Practice finished";
+      $("doneText").textContent = "That’s the whole flow. Nothing from practice was saved. Go back to setup to load the real recordings.";
+      $("doneExport").hidden = true; $("doneCsv").hidden = true;
+      $("doneReview").textContent = "Back to setup";
+    } else {
+      const { total } = counts();
+      $("doneTitle").textContent = `All ${total} items rated`;
+      $("doneText").textContent = "Export your ratings and send the JSON file to the study lead. They stay saved in this browser too, and you can still go back and change any item.";
+      $("doneExport").hidden = false; $("doneCsv").hidden = false;
+      $("doneReview").textContent = "Review items";
+    }
+  }
+  $("doneExport").addEventListener("click", () => exportActive("json"));
+  $("doneCsv").addEventListener("click", () => exportActive("csv"));
+  $("doneReview").addEventListener("click", () => {
+    if (state.session.practice) { state.session = null; showView("setup"); return; }
+    showView("rate"); openItem(0);
+  });
+
+  // ---------- audio ----------
+  let audio = $("audio");
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg>';
+  const STOP_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>';
+  let wave = null; // { peaks: Float32Array (min,max pairs), duration }
+  let objectUrl;
+  let raf = 0;
+  let fullPlay = false;
+  let requestNumber = 0;
+
+  function releaseAudio() {
+    stopAudio();
+    audio.onplaying = audio.onended = audio.onpause = audio.onerror = null;
+    audio.removeAttribute("src");
+    audio.load();
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = null;
+    wave = null;
+  }
+
+  async function loadAudio(entry) {
+    releaseAudio();
+    const player = document.createElement("audio");
+    player.id = "audio";
+    audio.replaceWith(player);
+    audio = player;
+    const initialRequest = requestNumber;
+    objectUrl = URL.createObjectURL(entry.file);
+    const {r} = cur();
+    player.onplaying = () => {
+      if (player !== audio || player.paused) return;
+      r.play_attempted = true;
+      changed();
+      tick();
+    };
+    player.onended = () => {
+      if (player !== audio || !player.ended) return;
+      if (fullPlay) { r.play_attempted = true; r.plays++; }
+      fullPlay = false;
+      changed();
+      drawWave();
+    };
+    player.onpause = () => { if (player === audio) { renderPlayInfo(); drawWave(); } };
+    player.onerror = () => {
+      if (player !== audio) return;
+      fullPlay = false;
+      if (!r.plays) r.play_attempted = false;
+      changed();
+      setMsg("Playback failed. Ask the study lead to check the recording.", true);
+    };
+    player.src = objectUrl;
+    drawWave();
+    let decoded = null;
+    try {
+      const buf = await entry.file.arrayBuffer();
+      decoded = peaksFromWav(buf) || await peaksFromDecode(buf);
+    } catch {}
+    if (player !== audio || !objectUrl) return;
+    wave = decoded;
+    drawWave(); renderPlayInfo();
+    if (prefs.autoplay && state.view === "rate" && initialRequest === requestNumber) play(0);
+  }
+
+  function peaksFromWav(buf) {
+    const v = new DataView(buf);
+    if (buf.byteLength < 44 || v.getUint32(0, false) !== 0x52494646 || v.getUint32(8, false) !== 0x57415645) return null;
+    let p = 12, fmt = null, data = null;
+    while (p + 8 <= buf.byteLength) {
+      const id = v.getUint32(p, false), size = v.getUint32(p + 4, true);
+      if (id === 0x666d7420) fmt = { format: v.getUint16(p + 8, true), channels: v.getUint16(p + 10, true), rate: v.getUint32(p + 12, true), bits: v.getUint16(p + 22, true) };
+      else if (id === 0x64617461) { data = { start: p + 8, size: Math.min(size, buf.byteLength - p - 8) }; break; }
+      p += 8 + size + (size & 1);
+    }
+    if (!fmt || !data || fmt.format !== 1 || fmt.bits !== 16) return null;
+    const frames = Math.floor(data.size / (2 * fmt.channels));
+    const samples = new Float32Array(frames);
+    for (let i = 0; i < frames; i++) samples[i] = v.getInt16(data.start + i * 2 * fmt.channels, true) / 32768;
+    return { samples, duration: frames / fmt.rate };
+  }
+  async function peaksFromDecode(buf) {
+    const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Ctx) return null;
+    const ctx = new Ctx(1, 1, 16000);
+    const ab = await ctx.decodeAudioData(buf.slice(0));
+    return { samples: ab.getChannelData(0), duration: ab.duration };
+  }
+
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function drawWave() {
+    const canvas = $("wave"); const wrap = $("waveWrap");
+    const w = wrap.clientWidth, h = wrap.clientHeight; if (!w || !h) return;
+    const dpr = window.devicePixelRatio || 1;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+    const g = canvas.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const mid = h / 2;
+    g.fillStyle = cssVar("--hairline"); g.fillRect(0, mid - 0.5, w, 1);
+    if (!wave) return;
+    const { samples, duration } = wave;
+    const bar = 2, gap = 1, n = Math.floor(w / (bar + gap));
+    const per = samples.length / n;
+    const progress = duration ? Math.min(1, audio.currentTime / duration) : 0;
+    const playedX = audio.paused && audio.currentTime === 0 ? -1 : progress * w;
+    const ink = cssVar("--ink"), faint = cssVar("--faint");
+    for (let i = 0; i < n; i++) {
+      let peak = 0; const a = Math.floor(i * per), b = Math.min(samples.length, Math.floor((i + 1) * per));
+      for (let j = a; j < b; j++) { const x = Math.abs(samples[j]); if (x > peak) peak = x; }
+      const bh = Math.max(1, Math.min(1, peak) * (h - 4));
+      const x = i * (bar + gap);
+      g.fillStyle = x <= playedX ? ink : faint;
+      g.fillRect(x, mid - bh / 2, bar, bh);
+    }
+    if (playedX >= 0) { g.fillStyle = cssVar("--accent"); g.fillRect(Math.min(w - 2, playedX), 0, 2, h); }
+  }
+
+  function renderPlayInfo() {
+    const s = state.session; if (!s) return;
+    const { r } = cur();
+    $("playBtn").innerHTML = audio.paused ? PLAY_ICON : STOP_ICON;
+    $("playBtn").setAttribute("aria-label", audio.paused ? "Play (Space)" : "Stop (Space)");
+    const info = $("playInfo"); info.textContent = "";
+    const d = document.createElement("div"); d.textContent = wave ? `${wave.duration.toFixed(1)} s` : "–";
+    const p = document.createElement("div"); const b = document.createElement("b"); b.textContent = String(r.plays || 0);
+    p.append("Played ", b, r.plays === 1 ? " time" : " times");
+    info.append(d, p);
+  }
+
+  function play(from) {
+    const player = audio;
+    const number = ++requestNumber;
+    fullPlay = from === 0;
+    try { player.currentTime = from; } catch { fullPlay = false; }
+    player.play().catch(err => {
+      if (player !== audio || number !== requestNumber) return;
+      fullPlay = false;
+      setMsg(err.name === "NotAllowedError" ? "Press Space to play." : "Playback failed. Ask the study lead to check the recording.", true);
+    });
+  }
+  function stopAudio() {
+    ++requestNumber;
+    fullPlay = false;
+    cancelAnimationFrame(raf);
+    audio.pause();
+  }
+  function tick() { cancelAnimationFrame(raf); drawWave(); if (!audio.paused) raf = requestAnimationFrame(tick); }
+  $("playBtn").addEventListener("click", () => audio.paused ? play(0) : stopAudio());
+  $("waveWrap").addEventListener("click", (ev) => {
+    if (!wave) return;
+    const rect = $("waveWrap").getBoundingClientRect();
+    play(Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width)) * wave.duration);
+  });
+  window.addEventListener("resize", () => { if (state.view === "rate") drawWave(); });
+
+  // ---------- keyboard ----------
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s") {
+      if (state.session && !state.session.practice && state.view !== "setup") { ev.preventDefault(); exportActive("json"); }
+      return;
+    }
+    if (state.view === "done" && ev.key === "Enter" && document.activeElement === document.body) { ev.preventDefault(); return; }
+    if (state.view !== "rate" || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const t = ev.target;
+    const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA") && t.type !== "checkbox";
+    if (typing) {
+      if (ev.key === "Escape") { ev.preventDefault(); t.blur(); }
+      else if (ev.key === "Enter") { ev.preventDefault(); t.blur(); next(); }
+      return;
+    }
+    const k = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
+    const v = VERDICTS.find((o) => o.key === k);
+    const w = WORD_SAID.find((o) => o.key === k);
+    const c = CONFIDENCE.find((o) => o.key === k);
+    let handled = true;
+    if (k === " ") { audio.paused ? play(0) : stopAudio(); }
+    else if (k === "r") play(0);
+    else if (v) setVerdict(v.value);
+    else if (k === "5") setVerdict("__no_verdict");
+    else if (k === "0") setVerdict("__unusable");
+    else if (w) setWordSaid(w.value);
+    else if (c) setConfidence(c.value);
+    else if (k === "i") { if (!$("ipaInput").disabled) $("ipaInput").focus({ preventScroll: true }); else setMsg("What you heard applies to a distortion (2) or substitution (3)."); }
+    else if (k === "n") $("notesInput").focus({ preventScroll: true });
+    else if (k === "Enter") next();
+    else if (k === "ArrowLeft") { const s = state.session; if (s.cursor > 0) openItem(s.cursor - 1); }
+    else if (k === "ArrowRight") { const s = state.session; if (s.cursor < s.entries.length - 1) openItem(s.cursor + 1); }
+    else if (k === "j") nextUnrated();
+    else handled = false;
+    if (handled) { ev.preventDefault(); if (t && t.blur && t !== document.body) t.blur(); }
+  });
+
+  // ---------- export ----------
+  function ratingsDoc(s) {
+    const items = [];
+    for (const o of s.order) {
+      const r = s.ratings[o.item_id];
+      if (!isComplete(r)) continue;
+      const ipaOn = r.usable && (r.verdict === "distortion" || r.verdict === "substitution");
+      items.push({
+        item_id: o.item_id, play_attempted: r.play_attempted, usable: r.usable,
+        word_said: r.word_said, verdict: r.usable ? r.verdict : null,
+        heard_ipa: ipaOn && r.heard_ipa ? r.heard_ipa : null,
+        confidence: r.confidence, notes: r.notes || "",
+        rated_at: r.rated_at, plays: r.plays || 0,
+      });
+    }
+    return { schema: RATINGS_SCHEMA, plan_id: s.plan_id, rater_id: s.rater_id, rater_role: s.rater_role, blinded: true, started_at: s.started_at, items };
+  }
+  function csvOf(doc) {
+    const cols = ["item_id", "play_attempted", "usable", "word_said", "verdict", "heard_ipa", "confidence", "notes", "rated_at", "plays"];
+    const cell = (v) => {
+      let s = v === null || v === undefined ? "" : String(v);
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; // keep spreadsheets from running a formula
+      return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    return "\ufeff" + [cols.join(","), ...doc.items.map((it) => cols.map((c) => cell(it[c])).join(","))].join("\r\n") + "\r\n";
+  }
+  function safeName(x) { return String(x).replace(/[^A-Za-z0-9._-]+/g, "-"); }
+  function download(s, kind) {
+    const doc = ratingsDoc(s);
+    const base = `cadence-pilot-ratings-${safeName(doc.plan_id)}-${safeName(doc.rater_id)}`;
+    const blob = kind === "csv"
+      ? new Blob([csvOf(doc)], { type: "text/csv;charset=utf-8" })
+      : new Blob([JSON.stringify(doc, null, 2) + "\n"], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `${base}.${kind}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    const total = s.entries ? s.entries.length : s.order.length;
+    toast(`${kind === "csv" ? "CSV" : "Ratings"} downloaded: ${doc.items.length} of ${total} items rated.`);
+  }
+  function exportActive(kind) { const s = state.session; if (!s || s.practice) return; persist(); download(s, kind); }
+  $("exportJson").addEventListener("click", () => exportActive("json"));
+  $("exportCsv").addEventListener("click", () => exportActive("csv"));
+
+  // ---------- practice (synthetic audio made here; no child recordings) ----------
+  function synthWav(seed, seconds, tone, noise, level) {
+    let x = seed >>> 0;
+    const rnd = () => { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return ((x >>> 0) / 4294967296) * 2 - 1; };
+    const rate = 16000, n = Math.round(seconds * rate);
+    const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); str(8, "WAVE"); str(12, "fmt ");
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true);
+    v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, "data"); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) {
+      const env = Math.pow(Math.sin(Math.PI * i / n), 0.6);
+      const t = tone && i < n * 0.55 ? Math.sin(2 * Math.PI * tone * i / rate) * 0.6 : 0;
+      const h = i >= n * 0.45 ? rnd() * noise : 0;
+      v.setInt16(44 + i * 2, Math.max(-32767, Math.min(32767, Math.round((t + h) * env * level * 32767))), true);
+    }
+    return new Blob([buf], { type: "audio/wav" });
+  }
+  function makePracticeItems() {
+    const words = [
+      ["sun", "S", ["S", "AH", "N"], 0, 220, 0.5, 0.5],
+      ["lizard", "Z", ["L", "IH", "Z", "ER", "D"], 2, 180, 0.2, 0.5],
+      ["pencil", "S", ["P", "EH", "N", "S", "AH", "L"], 3, 260, 0.6, 0.5],
+      ["nose", "Z", ["N", "OW", "Z"], 2, 0, 0.03, 0.2],
+      ["bus", "S", ["B", "AH", "S"], 2, 200, 0.35, 0.5],
+    ];
+    return words.map(([word, phone, pron, ti, tone, noise, level], i) => ({
+      item: { item_id: `P${i + 1}`, attempt_id: `practice-${i + 1}`, word, target_index: ti, target_phone: phone },
+      file: synthWav(1234 + i * 77, 0.9 + i * 0.15, tone, noise, level), pronunciation: pron,
+    }));
+  }
+
+  // ---------- boot ----------
+  applyTheme();
+  refreshSetup();
+  if (!storageOk) toast("This window blocks saving. Ratings will not survive closing the tab.");
+})();
+</script>
+</body>
+</html>

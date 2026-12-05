@@ -1,0 +1,819 @@
+{
+  "schema": "cadence-pilot-plan/1.1",
+  "plan_id": "primary-20261204-3c1375c55d78db3e678b72ad1288344db3a1894371a624db7774a8cffceaae1f-3263fbba8cfbf0ecb679c0c549c927f9ba2fe88fe0661e1c98c40f9be775bbe6",
+  "input_sha256": "b3854ddf3005c0716f6905c84ba892db89029358209026885c9da8e6c909b6d6",
+  "rater_role": "primary",
+  "seed": 20261204,
+  "items": [
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B2-a1",
+      "word": "zero",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "R",
+        "OW"
+      ],
+      "sha256": "3126028075ef8a04d407efdeedbbe69f5724acd84c37cbfb5991706e76d585b1",
+      "item_id": "R0001",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-G3",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "dd48d6b56c69cbb5520b1ac4ceb0dba7d9eb17daf31721e62c49fff57aee19af",
+      "item_id": "R0002",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B4-a2",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "d025d402c142636d0d7e5719edda6b57e7d27c6ff2c55d21730e313699f901c7",
+      "item_id": "R0003",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B2-a1",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "2400eefc0931cb7f584c3579ef76909aa356bf578c5002c322be9a08aff56eb9",
+      "item_id": "R0004",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-G4",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "9a718914263ded7df7f93295dc0fd109603746b5b9afc14c71ea3371632b8aa6",
+      "item_id": "R0005",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B1-a3",
+      "word": "ice",
+      "target_phone": "S",
+      "target_index": 1,
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "sha256": "c0e7788d06b0c7dc8c0e95aa86b590d15bd62bc7d5ab318e74c96f483cfc9926",
+      "item_id": "R0006",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B4-a1",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "17169133e6b5f58ffaffcf1393e9035873af7680147312688ab35ecebdca541d",
+      "item_id": "R0007",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B1-a4",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "9cdb5efec44ee859bdd82a93f7df54ffaf7b0ddbc5dfb98724540a2a537299eb",
+      "item_id": "R0008",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-G1",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "bd0a8db04fa397964a02b8f65f608b3cd7bb145b058ea5d202a4c4c9b7b55c25",
+      "item_id": "R0009",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B1-a2",
+      "word": "ice",
+      "target_phone": "S",
+      "target_index": 1,
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "sha256": "981714daefd2a8171d5ed633cbb7392530dece7ce1fcd756b6ec54b3e91c87a6",
+      "item_id": "R0010",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B2-a2",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "bea43d56c9398f8a24e4349b9191f3dedcc8422946b06afb28b726b47be3938b",
+      "item_id": "R0011",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B1-a5",
+      "word": "ice",
+      "target_phone": "S",
+      "target_index": 1,
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "sha256": "9685fd331c985b995acfeb368d7522c50ae9d36452300c684f709dc55906ba04",
+      "item_id": "R0012",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B4-a1",
+      "word": "raisin",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "R",
+        "EY",
+        "Z",
+        "IH",
+        "N"
+      ],
+      "sha256": "e041509516eca1edd5083e3b723014af6e2344023a45fd4a080e71d2de03661e",
+      "item_id": "R0013",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-G2",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "e7eaf5048e2ba4f8723b172e36f8892b74fbf43d51e694c109fd9e8830d2447a",
+      "item_id": "R0014",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B1-a1",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "c3ea9a023ccd1547562b8eed0cc98d1d769a407c048b388498b4212b6bdc853c",
+      "item_id": "R0015",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-G1",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "903f2f4673a561ac5f3b502749b2b4b3b4626eef1961387affd2d14500c87e87",
+      "item_id": "R0016",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B2-a3",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "880d6aad1109016d81cc7c6e2d022d60f35151d922adf59b2ed95593bbbd3080",
+      "item_id": "R0017",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-G3",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "04a5bd3789206bff19b247033bdc1fc639d3607073e221f49cb3f389fe7979bb",
+      "item_id": "R0018",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-G4",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "9021012c6fe0322dff7e87545ec3f75c63f9becb956fea586b9a24850cada858",
+      "item_id": "R0019",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B1-a4",
+      "word": "ice",
+      "target_phone": "S",
+      "target_index": 1,
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "sha256": "d7a561abe9e696c8c8f94f41c07c4cbc1b2ec7bca190b6909e415ad131bb3505",
+      "item_id": "R0020",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B1-a2",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "d6bbc6325f7a5eb7c9ebeecf59e14c4225bd76645c5f9c2de50e80f6d22dd674",
+      "item_id": "R0021",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-G1",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "a4f46dfc6bef84fe4b31d3ea7ecdd7653b9929e6fdbc76467193e8b979b21d87",
+      "item_id": "R0022",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B2-a2",
+      "word": "zero",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "R",
+        "OW"
+      ],
+      "sha256": "ab2ea86e83ed5392c4e1d0d9f690bb51324c8f6864a1d272f32d14020aec2281",
+      "item_id": "R0023",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B4-a1",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "b43f214991787a49732ee0c22aafcfff1a8deea4897bfadbeaf6ffbbb2697bea",
+      "item_id": "R0024",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-G4",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "35c113fed0cb57e50fe263c44ac739c835fb17c1ab99298cf05a368d937bb082",
+      "item_id": "R0025",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B4-a3",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "e684e3efdcf7e7271b1d20382a3da9f96ce214ef6a86b10f7e9ba135fb71b62f",
+      "item_id": "R0026",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B1-a2",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "e2242c0ef27fc64db7ae127729078cfc3822e4cc35b7162c42fc749d3ebf2dd2",
+      "item_id": "R0027",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B2-a3",
+      "word": "zero",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "R",
+        "OW"
+      ],
+      "sha256": "8aee119dd61d084fe265969edbee21ff07752264e8bbc7424ff4ae5f45e35850",
+      "item_id": "R0028",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-G2",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "1514d35b7ca4c890f82658db3e56a8e5a9960794148ba07b668f4528005f5b55",
+      "item_id": "R0029",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B4-a4",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "93016af429d58ef0b3220255e740ddcc3ebe78ea4e7f4b909f418c7a594b119a",
+      "item_id": "R0030",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-G3",
+      "word": "sand",
+      "target_phone": "S",
+      "target_index": 0,
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "sha256": "449a98db5ed91a9096f8f42a74fcdede800b9abb1f3639c79d9fd697e9bbd223",
+      "item_id": "R0031",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B1-a4",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "8957c07b731008f546a0dafd8386dd6fa59d010773eed7b85e0ee67fc3d44034",
+      "item_id": "R0032",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B4-a2",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "e2c7c0849a56ad090436c5b72040dcb48f00a989233fdb9500f75208a3e041e4",
+      "item_id": "R0033",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B4-a3",
+      "word": "raisin",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "R",
+        "EY",
+        "Z",
+        "IH",
+        "N"
+      ],
+      "sha256": "f0a30c8deb1f68621e39179b009505d24185a702a98ce4ff5a3c056bc10e44e9",
+      "item_id": "R0034",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B4-a4",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "bc4a32bc1f52859b6f54e0a279478a725816301686211e5b702c3ce99bbbe40a",
+      "item_id": "R0035",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-G2",
+      "word": "peas",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "sha256": "f43b6d3d0bfc0ef8d3a10c77cce6df94c2746df2f247317f8b70f9f20332bbc5",
+      "item_id": "R0036",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B1-a5",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "ed43f46ddd3609ac5239a5b9a9a912553414a27ce6f39deab3bc41790639b76d",
+      "item_id": "R0037",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B2-a2",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "d4b790bd4ce9baf1f188093c0c405cf2ff0a51178ab7e977f09f5e92c573b910",
+      "item_id": "R0038",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B4-a3",
+      "word": "zip",
+      "target_phone": "Z",
+      "target_index": 0,
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "sha256": "d8897bee4f0d145269a5ab7f6536ae41b8839ade21872ac23aa1aa51981e9854",
+      "item_id": "R0039",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B2-a3",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "0ddae17c0735c4076e4ff55c8b384cfae0111be7df80a48cbd1aac1cf39289f6",
+      "item_id": "R0040",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 1,
+      "attempt_id": "P-7F3K-v1-B1-a3",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "ff52a6f9af3705901643edf3602f479b6b074ef515ec1d0d41ec4842af0b8354",
+      "item_id": "R0041",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B1-a3",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "05f78bf93e7dc8cd8523d33a1420116b9a865e080a1f9db1704e0cd61bb6635c",
+      "item_id": "R0042",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B2-a1",
+      "word": "nose",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "sha256": "5e1ca8781d0473b470111918c4fea7897a82b31b43a4ba9f65dbbbc3bfbc4193",
+      "item_id": "R0043",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B1-a1",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "029fb5f3669cc4bbea3ac254c0b0e0ba310697a15c9ab6c4b5be650e64e274c9",
+      "item_id": "R0044",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B1-a1",
+      "word": "ice",
+      "target_phone": "S",
+      "target_index": 1,
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "sha256": "7ab9d28e1582fba84a180c7ea1fd898913f2d604eb83dbc4b9d61458e0eb5e01",
+      "item_id": "R0045",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B4-a2",
+      "word": "raisin",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "R",
+        "EY",
+        "Z",
+        "IH",
+        "N"
+      ],
+      "sha256": "7830b495597ac26a2701f0c56c50dd5a1b189387c26b6b22c6410669044615c4",
+      "item_id": "R0046",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-M2QX",
+      "visit": 1,
+      "attempt_id": "P-M2QX-v1-B1-a5",
+      "word": "pencil",
+      "target_phone": "S",
+      "target_index": 3,
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "sha256": "b244a9d1a01573e5fc49a09e53b849150d5c4ab4e59079ad3465742f4a2db6f4",
+      "item_id": "R0047",
+      "sampling_prob": 1.0
+    },
+    {
+      "participant_code": "P-7F3K",
+      "visit": 2,
+      "attempt_id": "P-7F3K-v2-B4-a4",
+      "word": "raisin",
+      "target_phone": "Z",
+      "target_index": 2,
+      "pronunciation": [
+        "R",
+        "EY",
+        "Z",
+        "IH",
+        "N"
+      ],
+      "sha256": "adb193d2826443c9243d26e16f318c99272f34890132642cb6b3b4e039a855b3",
+      "item_id": "R0048",
+      "sampling_prob": 1.0
+    }
+  ]
+}

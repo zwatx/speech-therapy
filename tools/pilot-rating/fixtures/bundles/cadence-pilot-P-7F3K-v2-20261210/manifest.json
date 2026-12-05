@@ -1,0 +1,243 @@
+{
+  "schema": "cadence-pilot-export/1",
+  "study_id": "cadence-sz-pilot-1",
+  "participant_code": "P-7F3K",
+  "visit": 2,
+  "stratum": "natural",
+  "age_years": 8,
+  "age_band": "6-8",
+  "session_date": "2026-12-10",
+  "app_build": "synthetic",
+  "device_model": "iPhone17,1",
+  "wordlist_id": "sz-pilot-v1",
+  "visit_plan_id": "B",
+  "consent": {
+    "parent_consent_version": "pc-1",
+    "child_assent": true,
+    "administered_by": "SLP"
+  },
+  "blocks": [
+    {
+      "block_id": "B1",
+      "kind": "practice",
+      "word": "ice",
+      "pronunciation": [
+        "AY",
+        "S"
+      ],
+      "target_index": 1,
+      "target_phone": "S",
+      "position": "final",
+      "status": "complete",
+      "attempts": [
+        {
+          "attempt_id": "P-7F3K-v2-B1-a1",
+          "n": 1,
+          "file": "audio/P-7F3K-v2-B1-a1.wav",
+          "duration_s": 0.69,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B1-a2",
+          "n": 2,
+          "file": "audio/P-7F3K-v2-B1-a2.wav",
+          "duration_s": 0.52,
+          "status": "retry_unusable"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B1-a3",
+          "n": 3,
+          "file": "audio/P-7F3K-v2-B1-a3.wav",
+          "duration_s": 0.67,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B1-a4",
+          "n": 4,
+          "file": "audio/P-7F3K-v2-B1-a4.wav",
+          "duration_s": 0.69,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B1-a5",
+          "n": 5,
+          "file": "audio/P-7F3K-v2-B1-a5.wav",
+          "duration_s": 0.66,
+          "status": "recorded"
+        }
+      ]
+    },
+    {
+      "block_id": "B2",
+      "kind": "practice",
+      "word": "zero",
+      "pronunciation": [
+        "Z",
+        "IH",
+        "R",
+        "OW"
+      ],
+      "target_index": 0,
+      "target_phone": "Z",
+      "position": "initial",
+      "status": "incomplete",
+      "attempts": [
+        {
+          "attempt_id": "P-7F3K-v2-B2-a1",
+          "n": 1,
+          "file": "audio/P-7F3K-v2-B2-a1.wav",
+          "duration_s": 0.64,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B2-a2",
+          "n": 2,
+          "file": "audio/P-7F3K-v2-B2-a2.wav",
+          "duration_s": 0.65,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B2-a3",
+          "n": 3,
+          "file": "audio/P-7F3K-v2-B2-a3.wav",
+          "duration_s": 0.53,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B2-a4",
+          "n": 4,
+          "file": null,
+          "duration_s": null,
+          "status": "skipped"
+        }
+      ]
+    },
+    {
+      "block_id": "B3",
+      "kind": "practice",
+      "word": "soap",
+      "pronunciation": [
+        "S",
+        "OW",
+        "P"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "position": "initial",
+      "status": "refused",
+      "attempts": []
+    },
+    {
+      "block_id": "B4",
+      "kind": "practice",
+      "word": "raisin",
+      "pronunciation": [
+        "R",
+        "EY",
+        "Z",
+        "IH",
+        "N"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "medial",
+      "status": "complete",
+      "attempts": [
+        {
+          "attempt_id": "P-7F3K-v2-B4-a1",
+          "n": 1,
+          "file": "audio/P-7F3K-v2-B4-a1.wav",
+          "duration_s": 0.55,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B4-a2",
+          "n": 2,
+          "file": "audio/P-7F3K-v2-B4-a2.wav",
+          "duration_s": 0.63,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B4-a3",
+          "n": 3,
+          "file": "audio/P-7F3K-v2-B4-a3.wav",
+          "duration_s": 0.7,
+          "status": "recorded"
+        },
+        {
+          "attempt_id": "P-7F3K-v2-B4-a4",
+          "n": 4,
+          "file": "audio/P-7F3K-v2-B4-a4.wav",
+          "duration_s": 0.55,
+          "status": "recorded"
+        }
+      ]
+    }
+  ],
+  "guards": [
+    {
+      "guard_id": "P-7F3K-v2-G1",
+      "type": "wrong_word",
+      "prompted_word": "sand",
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "spoken_word": "moon",
+      "file": "audio/P-7F3K-v2-G1.wav",
+      "status": "recorded"
+    },
+    {
+      "guard_id": "P-7F3K-v2-G2",
+      "type": "wrong_word",
+      "prompted_word": "peas",
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "spoken_word": "bed",
+      "file": "audio/P-7F3K-v2-G2.wav",
+      "status": "recorded"
+    },
+    {
+      "guard_id": "P-7F3K-v2-G3",
+      "type": "quiet_room",
+      "prompted_word": "sand",
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "spoken_word": null,
+      "file": "audio/P-7F3K-v2-G3.wav",
+      "status": "recorded"
+    },
+    {
+      "guard_id": "P-7F3K-v2-G4",
+      "type": "clap",
+      "prompted_word": "peas",
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "spoken_word": null,
+      "file": "audio/P-7F3K-v2-G4.wav",
+      "status": "recorded"
+    }
+  ],
+  "anchors": [],
+  "notes": "Synthetic fixture. Tones and noise only, no voices."
+}
