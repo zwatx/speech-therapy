@@ -37,7 +37,9 @@ struct HoldToTalkButton: View {
       glyph
         .frame(width: size, height: size)
         .glassEffect(glass, in: Circle())
-        .scaleEffect(mode == .recording && !reduceMotion ? 1.08 : 1)
+        // Reacts to the finger right away, before the microphone reports it started.
+        .scaleEffect((mode == .recording || pressing) && !reduceMotion ? 1.08 : 1)
+        .animation(.spring(duration: 0.2, bounce: 0.3), value: pressing)
         .animation(.spring(duration: 0.3, bounce: 0.35), value: mode)
     }
     .frame(width: size * 1.7, height: size * 1.7)

@@ -64,6 +64,8 @@ final class TryController {
       return false
     }
     micDenied = false
+    // The first press after allowing the microphone: keep audio ready for the next ones.
+    recorder.warmUp()
     let guide = acousticGuide.flatMap { $0.supports(soundID: soundID) ? $0 : nil }
     guide?.begin(soundID: soundID, age: age)
     do {
@@ -147,6 +149,10 @@ final class TryController {
   }
 
   /// Recordings are only kept for replay until the next try.
+  /// Called while a screen with the microphone is open, so a press records at once.
+  func warmUp() { recorder.warmUp() }
+  func coolDown() { recorder.coolDown() }
+
   func discardRecording() {
     if let recording { try? FileManager.default.removeItem(at: recording.url) }
     recording = nil
