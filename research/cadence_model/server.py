@@ -1,6 +1,6 @@
 """Loopback HTTP service for CONTRACT.md v1 (stdlib only).
 
-    python -m cadence_model.server [--bundle work/cadence-rebuild-20261204/model/bundle-v3-positive] [--port 8765]
+    python -m cadence_model.server [--bundle work/cadence-rebuild-20261204/model/bundle-v4-positive-zh-unsure] [--host 127.0.0.1] [--port 8765]
 
 POST /v1/analyze (multipart/form-data: audio=WAV, request=JSON); GET /v1/health.
 Binds to 127.0.0.1 only. Research prototype: not a diagnostic device.
@@ -111,10 +111,12 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     ap = argparse.ArgumentParser()
-    # Service default since phase 2 review (2026-12-04): bundle-v3-positive (v3 with every error
-    # verdict and named pattern disabled; phase2/REVIEW-astra.md). Full v3 error mode for research:
-    # --bundle work/cadence-rebuild-20261204/model/bundle-v3; v2.1: .../model/bundle
-    default = Path(__file__).resolve().parents[2] / "work/cadence-rebuild-20261204/model/bundle-v3-positive"
+    # Service default since 2026-12-05: bundle-v4-positive-zh-unsure (phase 4: per-phone clear
+    # thresholds set by a false-clear budget, flap-aware T, weak-sound weighting; ZH never clear
+    # because it exceeded its budget on TEST). Still positive-only. Earlier bundles:
+    # .../model/bundle-v3-positive (previous default), .../model/bundle-v3 (error mode, research),
+    # .../model/bundle (v2.1).
+    default = Path(__file__).resolve().parents[2] / "work/cadence-rebuild-20261204/model/bundle-v4-positive-zh-unsure"
     ap.add_argument("--bundle", default=str(default))
     ap.add_argument("--port", type=int, default=8765)
     # Loopback by default. Pass this Mac's private network address (e.g. 192.168.1.20) so an
