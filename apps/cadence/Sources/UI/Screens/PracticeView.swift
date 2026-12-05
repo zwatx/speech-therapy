@@ -107,7 +107,8 @@ private struct PracticeWordScreen: View {
           }
         }
       }
-      .presentationDetents([.medium, .large])
+      .presentationDetents([.large])
+      .presentationBackground(Theme.paper)
     }
     .sensoryFeedback(trigger: model.resultCount) { _, _ in
       switch model.result?.outcome {

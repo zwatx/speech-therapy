@@ -225,6 +225,15 @@ nonisolated struct WordArticulation: Equatable, Sendable {
     return MouthMotion(from: start, velocity: velocity, segments: segments)
   }
 
+  /// When each step starts in `motion(pace:)`, in seconds from the start of the motion.
+  func stepStarts(pace: Pace) -> [Double] {
+    var time = pace == .slow ? 0.35 : 0
+    return steps.map { step in
+      defer { time += duration(of: step, pace: pace) }
+      return time
+    }
+  }
+
   /// When the word itself has finished (before settling back on the target).
   func playLength(pace: Pace) -> Double {
     let lead = pace == .slow ? 0.35 : 0
