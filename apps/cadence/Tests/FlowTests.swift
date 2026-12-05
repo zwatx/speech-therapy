@@ -243,6 +243,9 @@ struct ProgressTests {
     #expect(p.recent.count == 10)
     #expect(p.summary == "9 of 10 clear")  // the marks: 9 clear + 1 unsure
     #expect(p.heard == 12 && p.clear == 9)  // all-time numbers stay separate
+    // A ring beside the summary uses the same ten tries, not the all-time rate.
+    #expect(p.recentClearRate == 0.9)
+    #expect(SoundProgress(soundID: "r", attempts: []).recentClearRate == nil)
   }
 
   @Test func unsureOnlyIsNotClearYet() {
@@ -446,7 +449,7 @@ struct PracticeModelTests {
       return
     }
     #expect(copy.headline == "I couldn’t match that to “key.”")
-    #expect(copy.detail == "Let’s try again. Tap Hear it to listen first.")
+    #expect(copy.detail == "Listen first, then try again.")
     await model.startRecording()
     await model.stopRecording()
     #expect(model.stage == .word)
