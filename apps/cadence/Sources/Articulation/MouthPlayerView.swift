@@ -10,6 +10,9 @@ struct MouthPlayerView: View {
   let soundID: String
   var word: PracticeWord?
   var diagramHeight: CGFloat = 150
+  /// False shows the drawing alone (no letters or Watch), for the practice screen; it still
+  /// follows "Hear it" and replays on a tap.
+  var showsControls = true
   @State private var player: MouthPlayer?
 
   private var sound: Sound? { Sounds.sound(id: soundID) }
@@ -49,7 +52,9 @@ struct MouthPlayerView: View {
   private func content(at date: Date) -> some View {
     VStack(spacing: 10) {
       diagram(at: date)
-      if let player, let articulation = player.word {
+      if !showsControls {
+        EmptyView()
+      } else if let player, let articulation = player.word {
         wordRow(player, articulation, at: date)
       } else if player != nil, !reduceMotion {
         Button {

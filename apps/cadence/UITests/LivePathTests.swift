@@ -15,14 +15,15 @@ final class LivePathTests: XCTestCase {
   private func run(appearance: String) throws {
     let app = XCUIApplication()
     // Nothing listens on the discard port, so every request fails fast.
+    // Tap to start and stop (the accessibility setting), so the permission prompt can't
+    // swallow a held press.
     app.launchArguments = [
       "-cadence-memory-store", "-cadence-service-url", "http://127.0.0.1:9", "-cadence-\(appearance)",
+      "-cadence.holdToTalk", "NO",
     ]
     app.launch()
 
-    XCTAssertTrue(app.buttons["age.7"].waitForExistence(timeout: 10))
-    app.buttons["age.7"].tap()
-    app.buttons["setup.start"].tap()
+    app.completeOnboarding(name: nil, age: 7, startCheck: true)
     XCTAssertTrue(app.buttons["check.begin"].waitForExistence(timeout: 5))
     app.buttons["check.begin"].tap()
 

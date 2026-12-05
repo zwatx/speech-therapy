@@ -1,6 +1,11 @@
 import Foundation
 import SwiftUI
 
+/// The main app's tabs.
+enum AppTab: Hashable {
+  case today, sounds, progress, settings
+}
+
 /// Whether the feedback service is answering right now.
 enum ServiceStatus: Equatable {
   case checking
@@ -31,10 +36,8 @@ final class AppModel {
   private(set) var service: any AnalysisService
   private(set) var serviceStatus: ServiceStatus = .checking
   var cover: Cover?
-  /// A cover to show once the current sheet has finished closing (avoids presentation races).
-  var pendingCover: Cover?
-  /// Ask Home to open the sound picker (from first-run "choose a sound").
-  var pickerRequested = false
+  /// The selected tab in the main app.
+  var tab: AppTab = .today
   /// Debug end-to-end tests: start practice with this word, and expose the raw verdict.
   var debugFirstWord: String?
   var showsDebugVerdict = false

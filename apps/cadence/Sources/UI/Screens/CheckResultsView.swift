@@ -9,6 +9,7 @@ struct CheckResultsView: View {
   let done: () -> Void
 
   @State private var selected: Set<String>
+  @State private var showingNote = false
 
   init(
     record: SoundCheckRecord, previous: SoundCheckRecord?,
@@ -27,71 +28,95 @@ struct CheckResultsView: View {
 
   var body: some View {
     ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        Text("How the check went")
-          .font(.system(.largeTitle, design: .serif).weight(.medium))
-          .accessibilityAddTraits(.isHeader)
-          .padding(.top, 40)
-        Text(record.date, format: .dateTime.month(.wide).day())
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-          .padding(.top, 6)
-
+      VStack(spacing: 18) {
+        summary
         if let changes = changesLine {
-          Text(changes)
-            .font(.body)
-            .padding(.top, 20)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+          Label(changes, systemImage: "arrow.up.right")
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Theme.clear)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-        // Clear is the reliable answer, so it leads.
-        Text(lead)
-          .font(.serif(.title2))
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 32)
-          .accessibilityIdentifier("results.lead")
-        if !clear.isEmpty {
-          LetterRow(soundIDs: clear.map(\.soundID), color: Theme.clear)
-            .padding(.top, 12)
         }
-        if let leadDetail {
-          Text(leadDetail)
-            .foregroundStyle(Theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 10)
-        }
-
-        if !notYetClear.isEmpty {
-          section("Not clear yet")
-          Text(
-            "Cadence only says a sound is clear when it’s sure, so “not clear yet” doesn’t mean wrong. "
-              + (suggested.isEmpty
-                ? "Tap the ones you’d like to practice."
-                : "We picked a few to start. Tap to change.")
-          )
-          .font(.subheadline)
-          .foregroundStyle(Theme.muted)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.bottom, 4)
-          VStack(spacing: 0) {
-            ForEach(notYetClear, id: \.soundID) { item in
-              choiceRow(item)
-              Hairline()
-            }
-          }
-        }
+        if !clear.isEmpty { clearCard }
+        if !notYetClear.isEmpty { chooseCard }
       }
-      .foregroundStyle(Theme.ink)
-      .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.horizontal, Theme.gutter)
+      .padding(.top, 24)
       .padding(.bottom, 24)
       .page()
     }
-    .background(Theme.paper.ignoresSafeArea())
     .safeAreaInset(edge: .bottom) { actions }
+    .sheet(isPresented: $showingNote) { NotClearYetSheet() }
   }
 
-  private var suggested: [String] { NextPractice.suggestedFocus(from: record) }
+  private var summary: some View {
+    VStack(spacing: 14) {
+      ZStack {
+        ProgressRing(value: Double(clear.count) / Double(max(record.items.count, 1)), lineWidth: 14)
+        VStack(spacing: 0) {
+          Text("\(clear.count)")
+            .font(.system(size: 44, weight: .medium, design: .serif))
+          Text("of \(record.items.count)")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.muted)
+        }
+      }
+      .frame(width: 150, height: 150)
+      .accessibilityHidden(true)
+      Text(lead)
+        .font(.serif(.title2))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("results.lead")
+      Button {
+        showingNote = true
+      } label: {
+        Label("What “not clear yet” means", systemImage: "info.circle")
+          .font(.subheadline)
+      }
+      .buttonStyle(.quiet)
+    }
+    .frame(maxWidth: .infinity)
+  }
+
+  private var clearCard: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      SectionTitle("Clear")
+      FlowLayout(spacing: 10, lineSpacing: 10) {
+        ForEach(clear, id: \.soundID) { item in
+          if let sound = Sounds.sound(id: item.soundID) {
+            SoundBubble(sound: sound, size: 50, color: Theme.clear)
+              .accessibilityElement()
+              .accessibilityLabel(sound.title)
+          }
+        }
+      }
+    }
+    .padding(.vertical, 18)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .ruled()
+  }
+
+  private var chooseCard: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      SectionTitle("Not clear yet")
+      Text(suggestedLine)
+        .font(.subheadline)
+        .foregroundStyle(Theme.muted)
+        .padding(.bottom, 6)
+      ForEach(notYetClear, id: \.soundID) { item in
+        choiceRow(item)
+        if item.soundID != notYetClear.last?.soundID { Hairline().padding(.leading, 62) }
+      }
+    }
+    .padding(.vertical, 18)
+    .ruled()
+  }
+
+  private var suggestedLine: String {
+    NextPractice.suggestedFocus(from: record).isEmpty
+      ? "Pick sounds to practice." : "We picked a few to start. Tap to change."
+  }
 
   private var lead: String {
     if notYetClear.isEmpty { return "Every sound came through clearly." }
@@ -102,16 +127,8 @@ struct CheckResultsView: View {
       : "\(clear.count) of \(total) sounds came through clearly."
   }
 
-  private var leadDetail: String? {
-    if notYetClear.isEmpty { return "You can still practice any sound you like from the home screen." }
-    if clear.isEmpty {
-      return "A quiet room helps, and so does practice. You can take the check again any time."
-    }
-    return nil
-  }
-
   private var actions: some View {
-    VStack(spacing: 4) {
+    VStack(spacing: 6) {
       if notYetClear.isEmpty {
         Button("Done", action: done).buttonStyle(.primary)
       } else {
@@ -121,12 +138,10 @@ struct CheckResultsView: View {
           .accessibilityIdentifier("results.practice")
         Button("Not now", action: done).buttonStyle(.quiet)
       }
-      ParentNote().padding(.top, 4)
     }
     .padding(.horizontal, Theme.gutter)
-    .padding(.vertical, 12)
+    .padding(.vertical, 10)
     .page()
-    .background(Theme.paper.opacity(0.96).ignoresSafeArea())
   }
 
   private var orderedSelection: [String] {
@@ -142,24 +157,18 @@ struct CheckResultsView: View {
     }
   }
 
-  private func section(_ title: String) -> some View {
-    Text(title)
-      .font(.serif(.title3, weight: .medium))
-      .accessibilityAddTraits(.isHeader)
-      .padding(.top, 36)
-      .padding(.bottom, 6)
-  }
-
   private func choiceRow(_ item: SoundCheckRecord.Item) -> some View {
     let sound = Sounds.sound(id: item.soundID)
     let isOn = selected.contains(item.soundID)
     return Button {
-      if isOn { selected.remove(item.soundID) } else { selected.insert(item.soundID) }
+      withAnimation(.spring(duration: 0.25)) {
+        if isOn { selected.remove(item.soundID) } else { selected.insert(item.soundID) }
+      }
     } label: {
-      HStack(alignment: .center, spacing: 16) {
-        if let sound { SoundMark(sound: sound, style: .largeTitle).frame(minWidth: 44) }
-        VStack(alignment: .leading, spacing: 3) {
-          Text(sound?.title ?? item.soundID).font(.headline)
+      HStack(spacing: 14) {
+        if let sound { SoundBubble(sound: sound, size: 48, filled: isOn) }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(sound.map { "\($0.name) sound" } ?? item.soundID).font(.headline)
           Text(CheckCopy.line(for: item))
             .font(.subheadline)
             .foregroundStyle(Theme.muted)
@@ -168,10 +177,11 @@ struct CheckResultsView: View {
         Spacer(minLength: 8)
         Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
           .font(.title2)
-          .foregroundStyle(isOn ? Theme.ink : Theme.muted)
+          .foregroundStyle(isOn ? Theme.accent : Theme.faint)
+          .contentTransition(.symbolEffect(.replace))
           .accessibilityHidden(true)
       }
-      .padding(.vertical, 14)
+      .padding(.vertical, 8)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -195,71 +205,35 @@ struct CheckResultsView: View {
     let list =
       nowClear.count == 1
       ? nowClear[0] : nowClear.dropLast().joined(separator: ", ") + " and " + nowClear.last!
-    return "Since the last check, \(list) came through clearly this time."
+    return "New since last time: \(list) came through clearly."
   }
 }
 
-/// Sound letters in a wrapping row.
-struct LetterRow: View {
-  let soundIDs: [String]
-  let color: Color
+/// What "not clear yet" means, for the grown-up.
+struct NotClearYetSheet: View {
+  @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    FlowLayout(spacing: 18, lineSpacing: 6) {
-      ForEach(soundIDs, id: \.self) { id in
-        if let sound = Sounds.sound(id: id) {
-          Text(sound.letters)
-            .font(.serif(.title))
-            .foregroundStyle(color)
-            .accessibilityLabel(sound.title)
+    NavigationStack {
+      List {
+        Section {
+          Label("Cadence only says “clear” when it’s sure.", systemImage: "checkmark.seal")
+          Label("“Not clear yet” means it couldn’t confirm the sound. It may have been right.", systemImage: "ear")
+          Label("It never means wrong. Practice and check again any time.", systemImage: "arrow.counterclockwise")
+        }
+        Section {
+          Text("Cadence is practice, not a diagnosis. If you’re worried, talk with a speech-language pathologist.")
+            .foregroundStyle(Theme.muted)
+        }
+      }
+      .navigationTitle("Not clear yet")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done", systemImage: "checkmark") { dismiss() }
         }
       }
     }
-    .accessibilityElement(children: .combine)
-  }
-}
-
-/// Left-aligned wrapping layout.
-struct FlowLayout: Layout {
-  var spacing: CGFloat = 8
-  var lineSpacing: CGFloat = 8
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let width = proposal.width ?? .infinity
-    var x: CGFloat = 0
-    var y: CGFloat = 0
-    var lineHeight: CGFloat = 0
-    var widest: CGFloat = 0
-    for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
-      if x > 0, x + size.width > width {
-        y += lineHeight + lineSpacing
-        x = 0
-        lineHeight = 0
-      }
-      x += size.width + spacing
-      widest = max(widest, x - spacing)
-      lineHeight = max(lineHeight, size.height)
-    }
-    return CGSize(width: min(widest, width), height: y + lineHeight)
-  }
-
-  func placeSubviews(
-    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
-  ) {
-    var x = bounds.minX
-    var y = bounds.minY
-    var lineHeight: CGFloat = 0
-    for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
-      if x > bounds.minX, x + size.width > bounds.maxX {
-        y += lineHeight + lineSpacing
-        x = bounds.minX
-        lineHeight = 0
-      }
-      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-      x += size.width + spacing
-      lineHeight = max(lineHeight, size.height)
-    }
+    .presentationDetents([.medium])
   }
 }

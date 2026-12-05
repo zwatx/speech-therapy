@@ -22,22 +22,23 @@ final class LiveServiceTests: XCTestCase {
       "public_bread.wav must be in the UI-test bundle")
 
     let app = XCUIApplication()
-    app.launchArguments = ["-CadenceFixtureAudio", fixture, "-CadencePracticeWord", "bread"]
+    app.launchArguments = [
+      "-CadenceFixtureAudio", fixture, "-CadencePracticeWord", "bread", "-cadence.holdToTalk", "NO",
+    ]
     if let url = environment["CADENCE_SERVICE_URL"] {
       app.launchArguments += ["-cadence-service-url", url]
     }
     app.launch()
 
     // Setup, then straight to the R sound.
-    XCTAssertTrue(app.buttons["age.8"].waitForExistence(timeout: 10))
-    app.buttons["age.8"].tap()
-    app.buttons["Skip and choose a sound"].tap()
-    let pick = app.descendants(matching: .any).matching(identifier: "pick.r").firstMatch
-    XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "pick.b").firstMatch.waitForExistence(timeout: 5))
-    for _ in 0..<8 where !pick.isHittable { app.swipeUp() }
-    pick.tap()
-    XCTAssertTrue(app.buttons["home.practice"].waitForExistence(timeout: 5))
-    app.buttons["home.practice"].tap()
+    app.completeOnboarding(name: nil, age: 8, startCheck: false)
+    // R is near the end of the catalog, which loads as it scrolls.
+    let tile = app.buttons["sound.r"]
+    XCTAssertTrue(app.buttons["sound.p"].waitForExistence(timeout: 5))
+    for _ in 0..<8 where !(tile.exists && tile.isHittable) { app.swipeUp() }
+    tile.tap()
+    XCTAssertTrue(app.buttons["detail.practice"].waitForExistence(timeout: 5))
+    app.buttons["detail.practice"].tap()
 
     // The first word is "bread"; "record" then "stop" hands the fixture to the service.
     XCTAssertTrue(app.staticTexts["bread"].waitForExistence(timeout: 5))
