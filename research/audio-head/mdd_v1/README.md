@@ -57,8 +57,8 @@ and model behavior remain unchanged for historical replay.
 ```
 
 Ten generated tests include independent exhaustive enumeration of all edit paths
-for 225 sequence pairs. The [saved TRAIN audit and separate constrained-scorer
-tie repair](../../../docs/model/model-scoring-ambiguity-verification-20261025.md)
+for 225 sequence pairs. The saved TRAIN audit and separate constrained-scorer
+tie repair (`docs/model/model-scoring-ambiguity-verification-20261025.md`, local only)
 record the observed ambiguity without promoting a learner feedback rule.
 
 ## Stage C: child adaptation and prompt-aware detection
@@ -184,7 +184,7 @@ A fixed32-child training-only cached-feature comparison of unchanged Stage C
 weights, greedy and beam16 reduced184 to178 edits across307 reference phones.
 This is an in-training-set diagnostic, not independent accuracy or child error
 validation. Beam was slower and is not promoted automatically. The
-[decoder development report](../../../docs/model/ctc-prefix-development-20261025.md)
+decoder development report (`docs/model/ctc-prefix-development-20261025.md`, local only)
 retains the exact selection, S/D/I tradeoff, runtime, independent saved-output
 recount and limits. Old evaluation commands above remain completed declarations,
 not authorization to repeat their model or holdout runs.
@@ -194,7 +194,7 @@ utterances/73 children, balanced over four tasks and short/long recordings up to
 12 seconds. Unchanged beam16 reduces1,673 to1,655 edits over3,375 phones
 (PER49.57%→49.04%);25 utterances improve,10 regress and157 tie. Long letters/digits
 regresses. All cell outcomes, slower decoding and the independent recount are in
-the [broader development report](../../../docs/model/ctc-prefix-broad-development-20261025.md).
+the broader development report (`docs/model/ctc-prefix-broad-development-20261025.md`, local only).
 No independent accuracy, new fit, app promotion or width tuning is implied.
 
 `sequence_log_probability(log_probs, tokens, blank_id=...)` is an additive exact
@@ -218,11 +218,11 @@ absent. No model loading, audio preprocessing or app integration is added.
 ```
 
 Root verified22 tests and the actual public metadata contract. The
-[challenger qualification](../../../docs/model/xlsr-timit-challenger-qualification-20261025.md)
+challenger qualification (`docs/model/xlsr-timit-challenger-qualification-20261025.md`, local only)
 records exact vocabulary, provenance, rights and runtime gaps. This does not
 establish better child-phone accuracy or authorize repeating historical studies.
 
-The separate [fixed32-TRAIN runtime comparison](../../../docs/model/xlsr-timit-train-comparison-20261025.md)
+The separate fixed32-TRAIN runtime comparison (`docs/model/xlsr-timit-train-comparison-20261025.md`, local only)
 has now completed with exact safe-weight verification and clean CPU loading:
 challenger281 versus C greedy283/C beam279 edits over596 phones. All32 crop
 identities matched. Deletions decrease while substitutions/insertions increase;

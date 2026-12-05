@@ -3,7 +3,7 @@
 Cadence's SwiftUI speech-practice app for children ages 6–12.
 The Xcode project and scheme are named `CadenceLearner`.
 See the [root README](../../README.md) for product scope and the
-[consumer plan](../../.plans/2026-10-02_consumer_speech_app_direction.html)
+consumer plan (`.plans/2026-10-02_consumer_speech_app_direction.html`, local only)
 for the intended assessment and practice experience.
 
 ## Run locally
@@ -53,7 +53,7 @@ All-zero audio and other capture failures remain ineligible. Retaking clears the
 old result, and moving to another word waits for media cleanup. Returning from
 the background never restarts capture automatically.
 
-The [presentation routine](../../docs/consumer-assessment/cac-presentation-routine-20261025.md)
+The presentation routine (`docs/consumer-assessment/cac-presentation-routine-20261025.md`, local only)
 records the scenario and its verification limits. Its earlier welcome/recap
 navigation descriptions predate the current tabbed home.
 
@@ -80,7 +80,7 @@ sound-position entries**. Search and beginning/middle/end lists open short
 sessions of up to three words, with an option to continue. Dictionary variants
 establish intended sound placement, not what the learner produced. CMUdict
 attribution is available in About → Dictionary license; see
-[practice-library provenance](../../docs/content/practice-library-provenance.md).
+practice-library provenance (`docs/content/practice-library-provenance.md`, local only).
 
 Direct practice records mono 16 kHz PCM16 WAV clips capped at four seconds. It
 keeps up to two takes for explicit earlier/latest listening. A third take removes
@@ -92,8 +92,8 @@ About this sound contains optional B/P/M/T/D and R/BR guidance for supported
 canonical targets. It describes general practice, without detecting an error.
 The adapted B/P/M/T/D guide text is CC BY-SA 4.0; that license covers the guide
 text, not the app. Sources and limits are recorded in the
-[default-guide report](../../docs/consumer-assessment/native-default-sound-guide-verification-20261024.md)
-and [professional handoff](../../docs/consumer-assessment/roadmap-completion/professional-handoff.md).
+default-guide report (`docs/consumer-assessment/native-default-sound-guide-verification-20261024.md`, local only)
+and professional handoff (`docs/consumer-assessment/roadmap-completion/professional-handoff.md`, local only).
 
 The optional plain Show mirror preview is separate from the prototype's AR face
 guide. It performs no frame analysis, recording, upload, or speech assessment.
@@ -115,8 +115,8 @@ result. Review and recheck save no participation history.
 The summary distinguishes skipped, unselected, and unfinished visits. Review
 these five again starts fresh observations with the same words. Practice from a
 summary opens a new session after cleanup; earlier observations do not carry over.
-See [guided review behavior](../../docs/consumer-assessment/native-guided-feedback-review-20261024.md)
-and [review-to-practice handoff](../../docs/consumer-assessment/native-guided-practice-handoff-verification-20261024.md).
+See guided review behavior (`docs/consumer-assessment/native-guided-feedback-review-20261024.md`, local only)
+and review-to-practice handoff (`docs/consumer-assessment/native-guided-practice-handoff-verification-20261024.md`, local only).
 
 ### Word recognition and media ownership
 
@@ -138,8 +138,8 @@ Close, background, and interruption revoke pending work. Recognition has a
 15-second cooperative deadline; cancellation waits for the worker and timer to
 return before releasing the recording. Unknown cleanup retains the owner/file
 and blocks conflicting actions. Recovery never silently restarts media or checks.
-See [retained word checks](../../docs/consumer-assessment/native-retained-word-check-verification-20261024.md)
-and [timeout retry](../../docs/consumer-assessment/native-timeout-retry-verification-20261024.md).
+See retained word checks (`docs/consumer-assessment/native-retained-word-check-verification-20261024.md`, local only)
+and timeout retry (`docs/consumer-assessment/native-timeout-retry-verification-20261024.md`, local only).
 
 Practice history stores up to 100 session/date/sound-group/word-count entries,
 without audio, word text, age, identity, or pronunciation scores. Writes are
@@ -169,7 +169,7 @@ HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONPATH=research/audio-head \
 The service binds to `127.0.0.1:8796`, uses two CPU threads, and processes one
 request at a time. The lock and checkpoint weights are local research
 artifacts. Stop the service with Ctrl-C after use.
-[Development evaluation](../../work/model-improvement-20261201/pasketti/adaptation/RESULTS.md)
+Development evaluation (`work/model-improvement-20261201/pasketti/adaptation/RESULTS.md`, local only)
 
 ## Research services and clinician mode
 
@@ -189,7 +189,7 @@ for verification.
   port 8765, including opt-in local guided research processing after a native
   word match and declared age 6–12. Research distributions stay in session memory
   and are not learner findings. See the
-  [guided model integration](../../docs/consumer-assessment/native-guided-model-integration-20261014.md).
+  guided model integration (`docs/consumer-assessment/native-guided-model-integration-20261014.md`, local only).
 - [Independent admission service](../../research/assessment-mobile-admission/README.md):
   port 8778 for the optional admission lab.
 
@@ -199,7 +199,7 @@ use the iOS Keychain; temporary audio is removed after upload outcomes. The serv
 returns a silent-practice receipt, without corrective feedback. Provider setup
 and clinical gates remain incomplete; this mode is not approved for patient data.
 See the [clinician guide](../clinician-web/README.md) and
-[phase gates](../../docs/implementation/phase-gates.md).
+phase gates (`docs/implementation/phase-gates.md`, local only).
 
 ## Checks and evidence
 
@@ -228,9 +228,9 @@ audibility, face tracking, or clinical accuracy. Service loopback tests require
 explicit opt-in and their documented setup. Read the dated reports for the exact
 source, executed checks, failures, and remaining limits:
 
-- [Release word recognition](../../docs/consumer-assessment/native-release-word-verification-20261015.md)
-- [Native playback runtime](../../docs/consumer-assessment/native-playback-runtime-verification-20261016.md)
-- [History access](../../docs/consumer-assessment/native-history-access-verification-20261016.md)
-- [Native mirror](../../docs/consumer-assessment/native-mirror-verification-20261009.md)
-- [Assessment preparation and catalog audit](../../docs/consumer-assessment/README.md)
-- [Model roadmap](../../docs/model/model-development-roadmap.md)
+- Release word recognition (`docs/consumer-assessment/native-release-word-verification-20261015.md`, local only)
+- Native playback runtime (`docs/consumer-assessment/native-playback-runtime-verification-20261016.md`, local only)
+- History access (`docs/consumer-assessment/native-history-access-verification-20261016.md`, local only)
+- Native mirror (`docs/consumer-assessment/native-mirror-verification-20261009.md`, local only)
+- Assessment preparation and catalog audit (`docs/consumer-assessment/README.md`, local only)
+- Model roadmap (`docs/model/model-development-roadmap.md`, local only)

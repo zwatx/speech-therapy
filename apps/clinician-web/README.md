@@ -29,14 +29,14 @@ or expose real records.
 
 `pnpm dev` starts the clinician workspace. Persistent routes require Clerk,
 managed Postgres, active organization membership, and the configuration listed
-in [.env.example](.env.example). For local provider configuration, copy that
+in .env.example. For local provider configuration, copy that
 example to `apps/clinician-web/.env.local` and supply real credentials and separate
 identity-hash/scorer secrets. Example values do not provision those services.
 
 Clerk and managed Postgres are not yet provisioned for this project. Use the
 fictional preview until provider setup and deployment checks are complete;
 provider-backed browser verification remains open. See the
-[phase gates](../../docs/implementation/phase-gates.md) for remaining requirements.
+phase gates (`docs/implementation/phase-gates.md`, local only) for remaining requirements.
 
 ## Implemented behavior
 
@@ -63,7 +63,7 @@ provider-backed browser verification remains open. See the
 Optional benchmark scoring requires `CADENCE_BENCHMARK_SCORING_ENABLED=1` and
 research permission in the current consent snapshot. It is off by default and
 keeps learner responses silent. See the
-[audio-scoring guide](../../docs/model/audio-scoring.md) for the research boundary.
+audio-scoring guide (`docs/model/audio-scoring.md`, local only) for the research boundary.
 This portal is not approved for patient data or production clinical use.
 
 ## Checks
@@ -81,5 +81,5 @@ Run from the repository root:
 The accessibility suite starts its own local fixture server on port 3210 and
 uses installed Chrome. It checks the public access boundary and fictional
 component states, without authenticating to clinical providers. See the
-[accessibility audit](../../docs/accessibility/audit.md) for coverage and the
+accessibility audit (`docs/accessibility/audit.md`, local only) for coverage and the
 remaining manual assistive-technology checks.

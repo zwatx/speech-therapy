@@ -54,7 +54,7 @@ The tool never verifies legal permission or consent. `localProcessingPermitted` 
 }
 ```
 
-The equation is **audio seconds = original video presentation timestamp seconds + supplied offset**. Example: when a visual event at video PTS 1.000 s corresponds to audio 0.875 s, offset is −0.125 s. Audio seconds are relative to sample zero of the declared audio reference. In-range sample indices use floor(seconds × sample rate). Timestamps outside `[0, duration)` retain their signed time and have a null sample index; they are never clamped. The tool does not decode/verify the declared audio, estimate lip/audio synchrony, correct drift, or align a transcript. `audioAlignmentVerified` is always false. A constant offset is unsuitable when independently recorded clocks drift; use validated synchronization before fusion.
+The equation is **audio seconds = original video presentation timestamp seconds + supplied offset**. Example: when a visual event at video PTS 1.000 s corresponds to audio 0.875 s, offset is −0.125 s. Audio seconds are relative to sample zero of the declared audio reference. In-range sample indices use floor(seconds × sample rate). Timestamps outside `0, duration)` retain their signed time and have a null sample index; they are never clamped. The tool does not decode/verify the declared audio, estimate lip/audio synchrony, correct drift, or align a transcript. `audioAlignmentVerified` is always false. A constant offset is unsuitable when independently recorded clocks drift; use validated synchronization before fusion.
 
 The generated fixture clock is deliberately named `synthetic-clock-not-recorded-audio`; never use it for actual recordings.
 
@@ -92,7 +92,7 @@ python3 research/visual-speech/smoke_test.py /absolute/new-smoke-directory
 
 It exercises actual decoding and Vision, source hashes, 30-to-10 FPS thinning, null modalities, timebase mapping, output preservation, anamorphic-video rejection, and failure cleanup. Expected result: 30 decoded frames, 10 no-face rows, **zero face geometry**, zero extraction failures. These synthetic clips are not speech, face detection sensitivity, audio alignment, child, or depth evidence.
 
-See [DATASETS.md](DATASETS.md) for permitted-data candidates and [TRUEDEPTH.md](TRUEDEPTH.md) for the real iPhone capture boundary and next test. There is no depth-sidecar import yet: actual synchronized AVDepthData and calibration must exist before a depth feature format is implemented. RGB never becomes guessed depth.
+See [DATASETS.md (`research/visual-speech/DATASETS.md`, local only) for permitted-data candidates and TRUEDEPTH.md for the real iPhone capture boundary and next test. There is no depth-sidecar import yet: actual synchronized AVDepthData and calibration must exist before a depth feature format is implemented. RGB never becomes guessed depth.
 
 ## First permitted real-face extraction
 
