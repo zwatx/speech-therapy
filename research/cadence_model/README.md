@@ -18,7 +18,7 @@ cd research && PYTHONPATH=.:audio-head HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
   ../work/model-improvement-20261130/.venv/bin/python -m cadence_model.server --port 8765
 ```
 
-Since 2026-12-04, the default bundle is `work/cadence-rebuild-20261204/model/bundle-v3-positive` (v3 with error verdicts and named patterns disabled). The command above runs from `research/`, so append `--bundle ../work/cadence-rebuild-20261204/model/bundle-v3` for full v3 error mode in research, or `--bundle ../work/cadence-rebuild-20261204/model/bundle` to roll back to v2.1.
+Since 2026-12-05, the default bundle is `work/cadence-rebuild-20261204/model/bundle-v4-positive-zh-unsure`: positive-only, with per-phone clear thresholds set by a false-clear budget, flap-aware T, and ZH never called clear. The command above runs from `research/`, so append `--bundle ../work/cadence-rebuild-20261204/model/bundle-v3-positive` for the previous default, `--bundle ../work/cadence-rebuild-20261204/model/bundle-v3` for v3 error mode in research, or `--bundle ../work/cadence-rebuild-20261204/model/bundle` for v2.1. Pass `--host <private address>` so an iPhone on the same network can reach it.
 
 Each bundle holds `bundle.json` (model version and relative checkpoint paths), `scorer.json`, and `gates.json`. The service binds to `127.0.0.1` only and runs one analysis at a time.
 
