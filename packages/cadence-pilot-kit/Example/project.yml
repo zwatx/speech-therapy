@@ -1,0 +1,53 @@
+# Demo host for CadencePilotKit. Generate with `xcodegen generate` in this folder.
+name: CadencePilotKitExample
+
+options:
+  bundleIdPrefix: com.cadence.pilotkit
+  deploymentTarget:
+    iOS: "18.0"
+
+packages:
+  CadencePilotKit:
+    path: ..
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  PilotKitExample:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: CadencePilotKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cadence.pilotkit.example
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Pilot Kit
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Records each word the child says for the speech-therapist study. Recordings stay on this phone until an adult exports them.
+        TARGETED_DEVICE_FAMILY: "1"
+  PilotKitExampleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: PilotKitExample
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  PilotKitExample:
+    build:
+      targets:
+        PilotKitExample: all
+        PilotKitExampleUITests: [test]
+    test:
+      targets: [PilotKitExampleUITests]

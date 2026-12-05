@@ -1,0 +1,263 @@
+{
+  "schema": "cadence-pilot-words/1",
+  "list_id": "SAMPLE-not-for-pilot",
+  "words": [
+    {
+      "word": "sun",
+      "pronunciation": [
+        "S",
+        "AH",
+        "N"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "position": "initial"
+    },
+    {
+      "word": "sock",
+      "pronunciation": [
+        "S",
+        "AA",
+        "K"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "position": "initial"
+    },
+    {
+      "word": "basket",
+      "pronunciation": [
+        "B",
+        "AE",
+        "S",
+        "K",
+        "AH",
+        "T"
+      ],
+      "target_index": 2,
+      "target_phone": "S",
+      "position": "medial"
+    },
+    {
+      "word": "pencil",
+      "pronunciation": [
+        "P",
+        "EH",
+        "N",
+        "S",
+        "AH",
+        "L"
+      ],
+      "target_index": 3,
+      "target_phone": "S",
+      "position": "medial"
+    },
+    {
+      "word": "bus",
+      "pronunciation": [
+        "B",
+        "AH",
+        "S"
+      ],
+      "target_index": 2,
+      "target_phone": "S",
+      "position": "final"
+    },
+    {
+      "word": "mouse",
+      "pronunciation": [
+        "M",
+        "AW",
+        "S"
+      ],
+      "target_index": 2,
+      "target_phone": "S",
+      "position": "final"
+    },
+    {
+      "word": "zoo",
+      "pronunciation": [
+        "Z",
+        "UW"
+      ],
+      "target_index": 0,
+      "target_phone": "Z",
+      "position": "initial"
+    },
+    {
+      "word": "zip",
+      "pronunciation": [
+        "Z",
+        "IH",
+        "P"
+      ],
+      "target_index": 0,
+      "target_phone": "Z",
+      "position": "initial"
+    },
+    {
+      "word": "lizard",
+      "pronunciation": [
+        "L",
+        "IH",
+        "Z",
+        "ER",
+        "D"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "medial"
+    },
+    {
+      "word": "music",
+      "pronunciation": [
+        "M",
+        "Y",
+        "UW",
+        "Z",
+        "IH",
+        "K"
+      ],
+      "target_index": 3,
+      "target_phone": "Z",
+      "position": "medial"
+    },
+    {
+      "word": "nose",
+      "pronunciation": [
+        "N",
+        "OW",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "final"
+    },
+    {
+      "word": "cheese",
+      "pronunciation": [
+        "CH",
+        "IY",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "final"
+    }
+  ],
+  "visit_plans": [
+    {
+      "plan_id": "X",
+      "visit": 1,
+      "words": [
+        "sun",
+        "pencil",
+        "zoo",
+        "cheese"
+      ]
+    },
+    {
+      "plan_id": "X",
+      "visit": 2,
+      "words": [
+        "mouse",
+        "basket",
+        "lizard",
+        "nose"
+      ]
+    },
+    {
+      "plan_id": "Y",
+      "visit": 1,
+      "words": [
+        "sock",
+        "bus",
+        "zip",
+        "music"
+      ]
+    },
+    {
+      "plan_id": "Y",
+      "visit": 2,
+      "words": [
+        "sun",
+        "basket",
+        "lizard",
+        "nose"
+      ]
+    }
+  ],
+  "guard_words": [
+    {
+      "word": "sand",
+      "pronunciation": [
+        "S",
+        "AE",
+        "N",
+        "D"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "position": "initial"
+    },
+    {
+      "word": "peas",
+      "pronunciation": [
+        "P",
+        "IY",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "final"
+    }
+  ],
+  "anchor_words": [
+    {
+      "word": "seal",
+      "pronunciation": [
+        "S",
+        "IY",
+        "L"
+      ],
+      "target_index": 0,
+      "target_phone": "S",
+      "position": "initial"
+    },
+    {
+      "word": "goose",
+      "pronunciation": [
+        "G",
+        "UW",
+        "S"
+      ],
+      "target_index": 2,
+      "target_phone": "S",
+      "position": "final"
+    },
+    {
+      "word": "zebra",
+      "pronunciation": [
+        "Z",
+        "IY",
+        "B",
+        "R",
+        "AH"
+      ],
+      "target_index": 0,
+      "target_phone": "Z",
+      "position": "initial"
+    },
+    {
+      "word": "bees",
+      "pronunciation": [
+        "B",
+        "IY",
+        "Z"
+      ],
+      "target_index": 2,
+      "target_phone": "Z",
+      "position": "final"
+    }
+  ]
+}

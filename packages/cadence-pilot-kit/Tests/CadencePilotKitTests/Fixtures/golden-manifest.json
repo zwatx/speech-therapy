@@ -1,0 +1,48 @@
+{
+  "schema": "cadence-pilot-export/1",
+  "study_id": "cadence-sz-pilot-1",
+  "participant_code": "P-7F3K",
+  "visit": 1,
+  "stratum": "natural",
+  "age_years": 8,
+  "age_band": "6-8",
+  "session_date": "2026-12-10",
+  "app_build": "1.0 (42)",
+  "device_model": "iPhone17,1",
+  "wordlist_id": "sz-pilot-v1",
+  "visit_plan_id": "A",
+  "consent": {"parent_consent_version": "pc-1", "child_assent": true, "administered_by": "SLP"},
+  "blocks": [
+    {
+      "block_id": "B1",
+      "kind": "practice",
+      "word": "sun", "pronunciation": ["S","AH","N"], "target_index": 0, "target_phone": "S", "position": "initial",
+      "status": "complete",
+      "attempts": [
+        {"attempt_id": "P-7F3K-v1-B1-a1", "n": 1, "file": "audio/P-7F3K-v1-B1-a1.wav", "duration_s": 1.21, "status": "recorded"},
+        {"attempt_id": "P-7F3K-v1-B1-a2", "n": 2, "file": "audio/P-7F3K-v1-B1-a2.wav", "duration_s": 0.84, "status": "retry_unusable"},
+        {"attempt_id": "P-7F3K-v1-B1-a3", "n": 3, "file": "audio/P-7F3K-v1-B1-a3.wav", "duration_s": 1.1, "status": "recorded"},
+        {"attempt_id": "P-7F3K-v1-B1-a4", "n": 4, "file": "audio/P-7F3K-v1-B1-a4.wav", "duration_s": 1.305, "status": "recorded"},
+        {"attempt_id": "P-7F3K-v1-B1-a5", "n": 5, "file": "audio/P-7F3K-v1-B1-a5.wav", "duration_s": 1.02, "status": "recorded"}
+      ]
+    },
+    {
+      "block_id": "B2",
+      "kind": "practice",
+      "word": "cheese", "pronunciation": ["CH","IY","Z"], "target_index": 2, "target_phone": "Z", "position": "final",
+      "status": "incomplete",
+      "attempts": [
+        {"attempt_id": "P-7F3K-v1-B2-a1", "n": 1, "file": "audio/P-7F3K-v1-B2-a1.wav", "duration_s": 0.9, "status": "recorded"},
+        {"attempt_id": "P-7F3K-v1-B2-a2", "n": 2, "file": null, "duration_s": null, "status": "skipped"}
+      ]
+    }
+  ],
+  "guards": [
+    {"guard_id": "P-7F3K-v1-G1", "type": "wrong_word", "prompted_word": "sun", "pronunciation": ["S","AH","N"],
+     "target_index": 0, "target_phone": "S", "spoken_word": "moon", "file": "audio/P-7F3K-v1-G1.wav", "status": "recorded"},
+    {"guard_id": "P-7F3K-v1-G3", "type": "quiet_room", "prompted_word": "sun", "pronunciation": ["S","AH","N"],
+     "target_index": 0, "target_phone": "S", "spoken_word": null, "file": null, "status": "skipped"}
+  ],
+  "anchors": [],
+  "notes": "free text from the adult, optional, no identifying info"
+}

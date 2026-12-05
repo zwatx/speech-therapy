@@ -1,0 +1,14 @@
+{
+  "version": "pc-1",
+  "draft": true,
+  "review_notice": "DRAFT, not legal advice, needs review by the study lead (and an ethics board if one applies).",
+  "parent_title": "May we record your child's words?",
+  "parent_body": "This non-commercial study has two short visits of about 10–15 minutes. Your child repeats words. They can skip or stop at any time. The phone records sound only. No camera. The adult transfers coded recordings directly to the study owner's encrypted storage. Two study speech therapists may listen. The computer scores the clips offline. We give no diagnosis, score or correction. You can ask the lead to delete your child's files. We plan to delete them within 90 days after the last study visit. Please read the full permission sheet and ask any questions before you agree.",
+  "parent_agree": "I agree",
+  "parent_decline": "Stop here",
+  "child_title": "Would you like to try?",
+  "child_body": "You'll say some words a few times. This phone will record your voice. It won't take pictures. A speech teacher will listen later. You won't get a score. We can skip a word, take a break, or stop whenever you want. It's OK to say no.",
+  "child_agree": "Yes, I want to try",
+  "child_decline": "No, stop",
+  "contact": "[Study lead's name and direct contact required before use]"
+}
