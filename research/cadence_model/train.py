@@ -42,7 +42,9 @@ def load_extra(path):
         if "cache" in row:  # phase-2 manifests: pre-extracted 16 kHz segments keyed by row id
             name = row["cache"]
             if name not in caches:
-                caches[name] = load_audio(P2_CACHE / f"{name}-audio.npz")
+                # a bare name is a phase-2 cache; a path ending in .npz (relative to the repository) is used as is
+                caches[name] = load_audio(WORKSPACE.parents[2] / name if name.endswith(".npz")
+                                          else P2_CACHE / f"{name}-audio.npz")
             rows.append({"id": row["id"], "phones": [normalize_arpabet(p) for p in row["phones"]],
                          "speaker": row.get("speaker")})
             audio[row["id"]] = caches[name][row["id"].split("#")[0]]  # "#k" = oversampled copy
