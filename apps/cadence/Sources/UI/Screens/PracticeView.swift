@@ -125,7 +125,8 @@ private struct PracticeWordScreen: View {
     }
     // A call, Siri or leaving the app ends a recording; it never counts as a try.
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background { playback.stop() }
+      if phase == .active { tryController.warmUp() }
+      if phase == .background { playback.stop(); tryController.coolDown() }
       if phase == .background || (phase == .inactive && tryController.phase == .recording) {
         model.interrupt()
       }
@@ -135,7 +136,9 @@ private struct PracticeWordScreen: View {
       playback.stop()
       model.interrupt()
     }
+    .onAppear { tryController.warmUp() }
     .onDisappear {
+      tryController.coolDown()
       mirrorOn = false
       model.interrupt()
       app.faceTracker.stop()
