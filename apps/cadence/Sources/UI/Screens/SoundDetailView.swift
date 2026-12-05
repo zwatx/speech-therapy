@@ -78,6 +78,17 @@ struct SoundDetailView: View {
   private var howCard: some View {
     VStack(alignment: .leading, spacing: 12) {
       MouthPlayerView(soundID: soundID, diagramHeight: 190)
+      // The same sound from the front: what the lips look like, as in the mirror.
+      HStack(spacing: 16) {
+        LipsView(live: LipShape.target(for: soundID))
+          .frame(width: 110, height: 64)
+        VStack(alignment: .leading, spacing: 2) {
+          Text("From the front").font(.subheadline).foregroundStyle(Theme.muted)
+          Text(MouthTargets.target(for: soundID)?.look ?? "Lips relaxed")
+            .font(.serif(.headline))
+        }
+      }
+      .accessibilityElement(children: .combine)
       Text(SoundGuides.guide(for: soundID).howTo)
         .font(.body)
         .fixedSize(horizontal: false, vertical: true)

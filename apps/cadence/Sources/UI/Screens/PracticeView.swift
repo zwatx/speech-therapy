@@ -59,13 +59,6 @@ private struct PracticeWordScreen: View {
       TopBar(close: close) {
         TryProgress(outcomes: model.session.tries.map(\.outcome), goal: model.session.goal)
       } trailing: {
-        if app.faceTracker.isSupported {
-          Button(action: toggleMirror) {
-            Image(systemName: mirrorOn ? "face.smiling.inverse" : "face.smiling")
-          }
-          .buttonStyle(.glassIcon)
-          .accessibilityLabel(mirrorOn ? "Hide mirror" : "Show mirror")
-        }
         Button {
           playback.stop()
           withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.1)) { model.next() }
@@ -164,17 +157,37 @@ private struct PracticeWordScreen: View {
 
   /// The face: the moving side view of the mouth for this word, or, on a Face ID iPhone
   /// with the mirror on, the child's own face in the same place.
+  /// Switching shows the face camera beside the target lips ("Mirror"), or the moving
+  /// side view of the mouth for this word.
   @ViewBuilder
   private var visual: some View {
-    if mirrorOn {
-      MirrorPanel(tracker: app.faceTracker, soundID: soundID)
-        .transition(.opacity)
-    } else if let word = model.word {
-      MouthPlayerView(soundID: soundID, word: word, diagramHeight: 180, showsControls: false)
-        .id(word.text)
-        .frame(maxWidth: .infinity)
-        .transition(.opacity)
+    VStack(spacing: 10) {
+      Group {
+        if mirrorOn {
+          MirrorPanel(tracker: app.faceTracker, soundID: soundID)
+        } else if let word = model.word {
+          MouthPlayerView(soundID: soundID, word: word, diagramHeight: 180, showsControls: false)
+            .id(word.text)
+            .frame(maxWidth: .infinity)
+        }
+      }
+      .transition(.opacity)
+      if MirrorPanel.isAvailable(app.faceTracker) {
+        Picker("View", selection: mirrorChoice) {
+          Text("Side view").tag(false)
+          Text("Mirror").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 240)
+        .disabled(tryController.isBusy)
+        .accessibilityIdentifier("visual.mode")
+      }
     }
+    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: mirrorOn)
+  }
+
+  private var mirrorChoice: Binding<Bool> {
+    Binding(get: { mirrorOn }, set: { on in if on != mirrorOn { toggleMirror() } })
   }
 
   @ViewBuilder
@@ -395,7 +408,9 @@ private struct PracticeWordScreen: View {
     if mirrorOn {
       mirrorOn = false
       app.faceTracker.stop()
-    } else if AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined {
+    } else if !MirrorPanel.simulated,
+      AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined
+    {
       askingForCamera = true
     } else {
       mirrorOn = true

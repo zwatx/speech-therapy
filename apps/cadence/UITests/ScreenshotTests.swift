@@ -14,7 +14,10 @@ final class ScreenshotTests: XCTestCase {
   @MainActor
   private func walk(appearance: String) throws {
     let app = XCUIApplication()
-    app.launchArguments = ["-cadence-ui-test", "-cadence-\(appearance)", "-cadence.holdToTalk", "YES"]
+    app.launchArguments = [
+      "-cadence-ui-test", "-cadence-\(appearance)", "-cadence.holdToTalk", "YES",
+      "-cadence-simulated-face",
+    ]
     app.launch()
 
     XCTAssertTrue(app.buttons["setup.getStarted"].waitForExistence(timeout: 10))
@@ -57,6 +60,12 @@ final class ScreenshotTests: XCTestCase {
 
     XCTAssertTrue(record.waitForExistence(timeout: 5))
     shot(app, "11-practice-ready", appearance)
+    // The mirror, with a simulated face (the simulator has no TrueDepth camera).
+    app.buttons["Mirror"].tap()
+    XCTAssertTrue(app.otherElements["mirror"].waitForExistence(timeout: 5))
+    sleep(1)
+    shot(app, "11b-practice-mirror", appearance)
+    app.buttons["Side view"].tap()
     holdToRecord(record)
     XCTAssertTrue(app.staticTexts["feedback.headline"].waitForExistence(timeout: 5))
     shot(app, "12-practice-unsure", appearance)

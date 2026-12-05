@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// The optional mirror: the front camera with a simple live mouth indicator under it.
+/// The mirror: the TrueDepth face camera beside a front view of the lips, where the sound's
+/// target shape (dashed) sits under the child's own mouth (solid) so the two can be lined up.
+/// Display only, never a score; camera images stay on the phone and aren't saved.
 struct MirrorPanel: View {
   @Environment(AppModel.self) private var app
   let tracker: FaceTracker
@@ -12,105 +14,157 @@ struct MirrorPanel: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      ZStack {
-        FaceCameraView(tracker: tracker)
-        if let message {
-          VStack(spacing: 10) {
-            Text(message)
-              .font(.subheadline.weight(.medium))
-              .foregroundStyle(.white)
-              .multilineTextAlignment(.center)
-            if tracker.state == .denied {
-              Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) {
-                  UIApplication.shared.open(url)
-                }
-              }
-              .buttonStyle(PillButtonStyle(active: true))
-              .environment(\.colorScheme, .dark)
-            }
-          }
-          .padding(12)
-          // A scrim keeps the words readable over live video.
-          .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .padding()
-        }
-      }
-      .frame(height: 220)
-      .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-      .accessibilityElement()
-      .accessibilityLabel("Mirror")
-      .accessibilityValue(message ?? "Showing your face")
-
-      MouthIndicator(frame: tracker.latest, calibration: calibration)
+    if Self.simulated {
+      #if DEBUG
+        SimulatedFace { frame in content(frame: frame, camera: AnyView(SimulatorCameraTile())) }
+      #endif
+    } else {
+      content(frame: tracker.state == .tracking ? tracker.latest : nil, camera: AnyView(cameraTile))
         .task(id: scenePhase == .background) {
           if scenePhase != .background { await tracker.start() }
         }
-
-      Text(lookLine)
-        .font(.footnote)
-        .foregroundStyle(Theme.muted)
-        .fixedSize(horizontal: false, vertical: true)
     }
+  }
+
+  private func content(frame: MouthFrame?, camera: AnyView) -> some View {
+    let live = frame.map { LipShape(frame: $0, calibration: calibration) }
+    let match = frame.flatMap {
+      LiveLipMatch.matches(soundID: soundID, frame: $0, calibration: calibration)
+    }
+    return HStack(spacing: 12) {
+      camera
+        .frame(width: 136, height: 180)
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+      VStack(spacing: 10) {
+        LipsView(live: live, target: LipShape.target(for: soundID))
+          .frame(height: 120)
+          .animation(.linear(duration: 0.08), value: live)
+        HStack(spacing: 14) {
+          legend(dashed: true, "Target")
+          legend(dashed: false, "You")
+        }
+        Text(status(match: match, tracking: frame != nil))
+          .font(.footnote.weight(match == true ? .semibold : .regular))
+          .foregroundStyle(match == true ? Theme.clear : Theme.muted)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+          .contentTransition(.opacity)
+      }
+      .frame(maxWidth: .infinity)
+    }
+    .frame(minHeight: 180)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Mirror")
+    .accessibilityValue(status(match: match, tracking: frame != nil))
+    .accessibilityIdentifier("mirror")
+  }
+
+  private var cameraTile: some View {
+    ZStack {
+      FaceCameraView(tracker: tracker)
+      if let message {
+        VStack(spacing: 8) {
+          Text(message)
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+          if tracker.state == .denied {
+            Button("Settings") {
+              if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+              }
+            }
+            .buttonStyle(PillButtonStyle(active: true))
+            .environment(\.colorScheme, .dark)
+          }
+        }
+        .padding(10)
+        // A scrim keeps the words readable over live video.
+        .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(8)
+      }
+    }
+  }
+
+  private func legend(dashed: Bool, _ text: String) -> some View {
+    HStack(spacing: 5) {
+      Capsule()
+        .stroke(
+          dashed ? Theme.accent : Theme.ink,
+          style: StrokeStyle(lineWidth: 2, dash: dashed ? [3, 3] : []))
+        .frame(width: 16, height: 8)
+      Text(text).font(.caption).foregroundStyle(Theme.muted)
+    }
+  }
+
+  private func status(match: Bool?, tracking: Bool) -> String {
+    guard tracking else { return message ?? "Looking for your face" }
+    guard let target = MouthTargets.target(for: soundID) else {
+      return "Lips don’t show this sound much. Keep your jaw relaxed."
+    }
+    return match == true ? "Lined up!" : target.look
   }
 
   private var message: String? {
     switch tracker.state {
     case .off, .starting: "Starting the mirror…"
     case .noFace: "Hold the phone so your face fits"
-    case .denied: "The camera is turned off for Cadence."
+    case .denied: "The camera is off for Cadence."
     case .interrupted: "Mirror paused"
     case .tracking: nil
     }
   }
 
-  private var lookLine: String {
-    if let target = MouthTargets.target(for: soundID) {
-      return "Look for: \(target.look.lowercased()). Camera images stay on this phone and aren’t saved."
-    }
-    return "The lips don’t show much for this sound, so watch your jaw stay relaxed. Camera images aren’t saved."
+  /// Debug only (`-cadence-simulated-face`): a moving stand-in face for the simulator, which
+  /// has no TrueDepth camera, so the mirror's layout can be seen and tested.
+  static var simulated: Bool {
+    #if DEBUG
+      ProcessInfo.processInfo.arguments.contains("-cadence-simulated-face")
+    #else
+      false
+    #endif
   }
+
+  /// Whether the mirror can be offered on this device.
+  static func isAvailable(_ tracker: FaceTracker) -> Bool { tracker.isSupported || simulated }
 }
 
-/// Three plain meters: how open, how round, how closed the lips are, relative to the
-/// child's own range. Display only, not a score.
-struct MouthIndicator: View {
-  let frame: MouthFrame?
-  let calibration: MouthCalibration
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+#if DEBUG
+  /// Synthetic blend shapes that drift between rest and a few mouth shapes.
+  private struct SimulatedFace<Content: View>: View {
+    @ViewBuilder let content: (MouthFrame) -> Content
 
-  private let features: [MouthFeature] = [.jawOpen, .rounding, .lipClosure]
-
-  var body: some View {
-    HStack(spacing: 16) {
-      ForEach(features, id: \.self) { feature in
-        VStack(alignment: .leading, spacing: 6) {
-          Text(feature.label)
-            .font(.caption)
-            .foregroundStyle(Theme.muted)
-          GeometryReader { proxy in
-            let value = frame.map { calibration.normalized(feature, $0) } ?? 0
-            ZStack(alignment: .leading) {
-              Capsule().fill(Theme.hairline)
-              Capsule()
-                .fill(frame == nil ? Theme.faint : Theme.ink)
-                .frame(width: max(4, proxy.size.width * value))
-                .animation(reduceMotion ? nil : .linear(duration: 0.08), value: value)
-            }
-          }
-          .frame(height: 6)
-        }
-        .accessibilityElement()
-        .accessibilityLabel(feature.label)
-        .accessibilityValue(accessibilityValue(feature))
+    var body: some View {
+      TimelineView(.animation(minimumInterval: 1 / 20)) { context in
+        let t = context.date.timeIntervalSinceReferenceDate
+        let wave = (sin(t * 1.3) + 1) / 2
+        let frame = MouthFrame(
+          timestamp: t, tracked: true,
+          shapes: [
+            .jawOpen: Float(0.05 + 0.25 * wave),
+            .mouthFunnel: Float(0.15 + 0.35 * (sin(t * 0.7) + 1) / 2),
+            .mouthSmileLeft: Float(0.1 * (1 - wave)),
+            .mouthSmileRight: Float(0.1 * (1 - wave)),
+          ])
+        content(frame)
       }
     }
   }
 
-  private func accessibilityValue(_ feature: MouthFeature) -> String {
-    guard let frame else { return "Not tracking" }
-    let value = calibration.normalized(feature, frame)
-    return value < 0.25 ? "A little" : value < 0.6 ? "Some" : "A lot"
+  /// Stands in for the camera feed on the simulator.
+  private struct SimulatorCameraTile: View {
+    var body: some View {
+      ZStack {
+        Color.black.opacity(0.85)
+        VStack(spacing: 8) {
+          Image(systemName: "face.smiling")
+            .font(.system(size: 40, weight: .light))
+          Text("Camera\n(simulator)")
+            .font(.caption)
+            .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(.white.opacity(0.75))
+      }
+    }
   }
-}
+#endif
