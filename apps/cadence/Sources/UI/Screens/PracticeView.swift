@@ -80,12 +80,14 @@ private struct PracticeWordScreen: View {
         Spacer(minLength: 8)
         wordBlock
         Spacer(minLength: 12)
-
-        stage
-          .padding(.horizontal, Theme.gutter)
-
-        Spacer(minLength: 12)
       }
+
+      // Pinned above the microphone so the waveform, the live guide and the answer are
+      // always in view while the child is holding the button.
+      stage
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 8)
+        .frame(minHeight: 150, alignment: .top)
 
       controls
         .padding(.horizontal, Theme.gutter)
@@ -233,11 +235,12 @@ private struct PracticeWordScreen: View {
   @ViewBuilder
   private var stage: some View {
     VStack(spacing: 12) {
-      VoiceStage(mode: waveMode, levels: tryController.levels) { EmptyView() }
+      // The live guide needs the room while recording, so the waveform gets shorter.
+      VoiceStage(mode: waveMode, levels: tryController.levels, height: showsAcousticGuide ? 40 : 84) {
+        EmptyView()
+      }
       if showsAcousticGuide {
         AcousticGuideSlot(guide: tryController.acousticGuide, soundID: soundID)
-          .padding(.vertical, 14)
-          .ruled()
           .transition(.opacity)
       } else if let copy = model.copy, let result = model.result {
         ResultBanner(tone: tone(result.outcome), headline: copy.headline, detail: line(copy, result))
@@ -253,6 +256,7 @@ private struct PracticeWordScreen: View {
     }
     .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.resultCount)
     .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.result == nil)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsAcousticGuide)
   }
 
   @ViewBuilder
