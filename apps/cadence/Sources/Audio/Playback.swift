@@ -75,6 +75,8 @@ final class Playback {
 
 /// Says a word aloud as an example. A synthesized voice is a stand-in until recorded
 /// examples exist; it is labelled "Hear it", never presented as a target to match exactly.
+/// Uses the voice chosen in Settings, or the most natural installed English voice
+/// (Premium, then Enhanced).
 @Observable
 final class WordSpeaker {
   private(set) var isSpeaking = false
@@ -98,13 +100,15 @@ final class WordSpeaker {
     synthesizer.delegate = delegate
   }
 
-  func say(_ text: String) {
+  /// Speaks `text` with the chosen voice, or with `voiceIdentifier` for a preview.
+  func say(_ text: String, voiceIdentifier: String? = nil) {
     synthesizer.stopSpeaking(at: .immediate)
     guard (try? audio.acquire()) != nil else { return }
     spokenText = text
     let utterance = AVSpeechUtterance(string: text)
-    utterance.voice = AVSpeechSynthesisVoice(language: "en-US")
-    utterance.rate = 0.42
+    utterance.voice = Self.voice(identifier: voiceIdentifier ?? Preferences.voiceIdentifier)
+    utterance.rate = Float(Preferences.speechRate)
+    utterance.pitchMultiplier = 1.0
     utterance.preUtteranceDelay = 0.05
     current = utterance
     synthesizer.speak(utterance)
@@ -115,6 +119,34 @@ final class WordSpeaker {
     current = nil
     audio.release()
     isSpeaking = false
+  }
+
+  /// The chosen voice if it is still installed, else the best English voice.
+  static func voice(identifier: String) -> AVSpeechSynthesisVoice? {
+    if !identifier.isEmpty, let chosen = AVSpeechSynthesisVoice(identifier: identifier) {
+      return chosen
+    }
+    return bestVoice() ?? AVSpeechSynthesisVoice(language: "en-US")
+  }
+
+  /// English voices worth offering: no novelty voices, best quality first, US English first.
+  static func englishVoices() -> [AVSpeechSynthesisVoice] {
+    AVSpeechSynthesisVoice.speechVoices()
+      .filter { $0.language.hasPrefix("en") && !$0.voiceTraits.contains(.isNoveltyVoice) }
+      .sorted { rank($0) > rank($1) }
+  }
+
+  static func bestVoice() -> AVSpeechSynthesisVoice? {
+    englishVoices().first { !$0.voiceTraits.contains(.isPersonalVoice) }
+  }
+
+  private static func rank(_ voice: AVSpeechSynthesisVoice) -> Int {
+    var score = voice.quality.rawValue * 100
+    if voice.language == "en-US" { score += 20 }
+    // Clear, warm voices that read well to children.
+    let favorites = ["Ava", "Zoe", "Evan", "Nathan", "Samantha", "Allison", "Susan", "Tom"]
+    if favorites.contains(where: { voice.name.hasPrefix($0) }) { score += 10 }
+    return score
   }
 
   private final class Delegate: NSObject, AVSpeechSynthesizerDelegate {
