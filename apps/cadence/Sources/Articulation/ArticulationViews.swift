@@ -63,7 +63,7 @@ struct MirrorPanel: View {
 
   private var cameraTile: some View {
     ZStack {
-      FaceCameraView(tracker: tracker)
+      FaceCameraView(view: tracker.view)
       if let message {
         VStack(spacing: 8) {
           Text(message)
