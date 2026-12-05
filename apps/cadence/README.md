@@ -55,6 +55,8 @@ and HTTP, nothing saved), `-CadenceFixtureAudio <wav>` with optional
 `-CadencePracticeWord <word>` (a fixed WAV through the real HTTP service, for
 `LiveServiceTests`), `-cadence-light` / `-cadence-dark`. UserDefaults arguments such as
 `-cadence.holdToTalk NO` switch the microphone to tap to start and stop.
+`-cadence-simulated-face` gives the practice mirror a moving stand-in face on the simulator,
+which has no TrueDepth camera.
 
 The deployment target is iOS 26 (Liquid Glass). Example words use the voice chosen in
 Settings, or the most natural English voice installed; Premium voices are downloaded in the
