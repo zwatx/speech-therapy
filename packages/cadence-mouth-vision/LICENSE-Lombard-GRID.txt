@@ -1,0 +1,12 @@
+The Audio-Visual Lombard Grid Speech corpus, University of Sheffield
+Najwa Alghamdi, Steve Maddock, Ricard Marxer, Jon Barker and Guy J. Brown.
+“A corpus of audio-visual Lombard speech with frontal and profile views,” JASA 143, EL523 (2018).
+https://doi.org/10.1121/1.5042758
+Source: https://spandh.dcs.shef.ac.uk/avlombard/
+Corpus license: Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Cadence extracted eye-aligned mouth crops and lip geometry, derived weak labels from
+alignments, annotated selected crops, trained a mouth-state model, and rendered annotated
+demonstrations. The three adult findings are exploratory. No child display is validated.
+Backbone: torchvision MobileNetV3-small, initialized with ImageNet weights.

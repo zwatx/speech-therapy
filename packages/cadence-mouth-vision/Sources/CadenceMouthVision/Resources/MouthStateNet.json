@@ -1,0 +1,54 @@
+{
+ "version": "mouthstatenet-v1-20261204-cvB",
+ "input_name": "image",
+ "output_name": "probabilities",
+ "input_side": 128,
+ "outputs": [
+  "teeth_upper_visible",
+  "teeth_lower_visible",
+  "tongue_visible",
+  "tongue_between_teeth",
+  "lower_lip_under_upper_teeth",
+  "lips_closed",
+  "lips_rounded",
+  "mouth_visible"
+ ],
+ "thresholds": {
+  "teeth_upper_visible": {
+   "seen": 0.29293093085289,
+   "not_seen": 0.29293093085288996
+  },
+  "teeth_lower_visible": {
+   "seen": 0.945656418800354,
+   "not_seen": 0.06025796011090278
+  },
+  "tongue_visible": {
+   "seen": 0.9747430086135864,
+   "not_seen": 0.000946755870245397
+  },
+  "tongue_between_teeth": {
+   "seen": 0.023527098819613457,
+   "not_seen": 0.00016784227045718578
+  },
+  "lower_lip_under_upper_teeth": {
+   "seen": 0.04123825579881668,
+   "not_seen": 0.00017441023373976347
+  },
+  "lips_closed": {
+   "seen": 0.7837936282157898,
+   "not_seen": 0.37741833925247187
+  },
+  "lips_rounded": {
+   "seen": 0.9963739514350891,
+   "not_seen": 0.0004597781226038932
+  }
+ },
+ "recommended_for_display": [],
+ "display_rule": "Exploratory adult screen on reused test talkers: >=20 positives from >=3 talkers; precision >=0.85 with lower 95% talker bound >=0.70; recall >=0.30. Preliminary scoring preceded recording of the rule.",
+ "exploratory_adult_labels": [
+  "teeth_upper_visible",
+  "teeth_lower_visible",
+  "lips_closed"
+ ],
+ "attribution": "The Audio-Visual Lombard Grid Speech corpus, University of Sheffield\nNajwa Alghamdi, Steve Maddock, Ricard Marxer, Jon Barker and Guy J. Brown.\n\u201cA corpus of audio-visual Lombard speech with frontal and profile views,\u201d JASA 143, EL523 (2018).\nhttps://doi.org/10.1121/1.5042758\nSource: https://spandh.dcs.shef.ac.uk/avlombard/\nCorpus license: Creative Commons Attribution 4.0 International\nhttps://creativecommons.org/licenses/by/4.0/\n\nCadence extracted eye-aligned mouth crops and lip geometry, derived weak labels from\nalignments, annotated selected crops, trained a mouth-state model, and rendered annotated\ndemonstrations. The three adult findings are exploratory. No child display is validated.\nBackbone: torchvision MobileNetV3-small, initialized with ImageNet weights.\n"
+}

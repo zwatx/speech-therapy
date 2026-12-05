@@ -1,0 +1,33 @@
+{
+ "description": "R=(2x)%256, G=(2y)%256, B=(x+y)%256 with y=0 at the top row; no face data",
+ "pytorch": [
+  0.004247074946761131,
+  0.26408082246780396,
+  0.5203934907913208,
+  0.018176382407546043,
+  0.00043518084567040205,
+  0.030709950253367424,
+  0.5536330938339233,
+  2.5277167026160896e-08
+ ],
+ "coreml_python": [
+  0.00455474853515625,
+  0.27001953125,
+  0.5263671875,
+  0.0188751220703125,
+  0.00045871734619140625,
+  0.0300445556640625,
+  0.5458984375,
+  0.0
+ ],
+ "outputs": [
+  "teeth_upper_visible",
+  "teeth_lower_visible",
+  "tongue_visible",
+  "tongue_between_teeth",
+  "lower_lip_under_upper_teeth",
+  "lips_closed",
+  "lips_rounded",
+  "mouth_visible"
+ ]
+}

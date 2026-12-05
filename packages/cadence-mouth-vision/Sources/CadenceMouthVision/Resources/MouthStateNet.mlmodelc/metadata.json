@@ -1,0 +1,78 @@
+[
+  {
+    "shortDescription" : "Cadence mouth-state model: visible teeth\/tongue\/lip states on a 128x128 eye-aligned mouth crop. Research model trained on adult speakers only (Lombard GRID, CC BY 4.0); not validated for children.",
+    "metadataOutputVersion" : "3.0",
+    "outputSchema" : [
+      {
+        "hasShapeFlexibility" : "0",
+        "isOptional" : "0",
+        "dataType" : "Float16",
+        "formattedType" : "MultiArray (Float16 1 × 8)",
+        "shortDescription" : "Sigmoid probabilities: teeth_upper_visible, teeth_lower_visible, tongue_visible, tongue_between_teeth, lower_lip_under_upper_teeth, lips_closed, lips_rounded, mouth_visible",
+        "shape" : "[1, 8]",
+        "name" : "probabilities",
+        "type" : "MultiArray"
+      }
+    ],
+    "version" : "mouthstatenet-v1-20261204-cvB",
+    "modelParameters" : [
+
+    ],
+    "author" : "Cadence (non-commercial research)",
+    "specificationVersion" : 9,
+    "storagePrecision" : "Float16",
+    "license" : "The Audio-Visual Lombard Grid Speech corpus, University of Sheffield\nNajwa Alghamdi, Steve Maddock, Ricard Marxer, Jon Barker and Guy J. Brown.\n“A corpus of audio-visual Lombard speech with frontal and profile views,” JASA 143, EL523 (2018).\nhttps:\/\/doi.org\/10.1121\/1.5042758\nSource: https:\/\/spandh.dcs.shef.ac.uk\/avlombard\/\nCorpus license: Creative Commons Attribution 4.0 International\nhttps:\/\/creativecommons.org\/licenses\/by\/4.0\/\n\nCadence extracted eye-aligned mouth crops and lip geometry, derived weak labels from\nalignments, annotated selected crops, trained a mouth-state model, and rendered annotated\ndemonstrations. The three adult findings are exploratory. No child display is validated.\nBackbone: torchvision MobileNetV3-small, initialized with ImageNet weights.\n",
+    "mlProgramOperationTypeHistogram" : {
+      "Ios18.linear" : 2,
+      "Ios18.conv" : 52,
+      "Ios18.sub" : 1,
+      "Ios18.relu" : 14,
+      "Ios18.sigmoid" : 1,
+      "Ios18.add" : 6,
+      "Ios16.reduceMean" : 10,
+      "Ios18.sigmoidHard" : 28,
+      "Ios18.cast" : 1,
+      "Ios18.thresholdedRelu" : 19,
+      "Ios18.reshape" : 1,
+      "Ios18.mul" : 29
+    },
+    "computePrecision" : "Mixed (Float16, Float32, Int32)",
+    "stateSchema" : [
+
+    ],
+    "isUpdatable" : "0",
+    "availability" : {
+      "macOS" : "15.0",
+      "tvOS" : "18.0",
+      "visionOS" : "2.0",
+      "watchOS" : "11.0",
+      "iOS" : "18.0",
+      "macCatalyst" : "18.0"
+    },
+    "modelType" : {
+      "name" : "MLModelType_mlProgram"
+    },
+    "inputSchema" : [
+      {
+        "height" : "128",
+        "colorspace" : "RGB",
+        "isOptional" : "0",
+        "width" : "128",
+        "isColor" : "1",
+        "formattedType" : "Image (Color 128 × 128)",
+        "hasSizeFlexibility" : "0",
+        "type" : "Image",
+        "shortDescription" : "Eye-aligned mouth crop, RGB, 128x128 (see MouthCropRegion).",
+        "name" : "image"
+      }
+    ],
+    "userDefinedMetadata" : {
+      "com.github.apple.coremltools.conversion_date" : "2026-12-04",
+      "com.github.apple.coremltools.source" : "torch==2.7.1",
+      "com.github.apple.coremltools.version" : "9.0",
+      "com.github.apple.coremltools.source_dialect" : "TorchScript"
+    },
+    "generatedClassName" : "MouthStateNet",
+    "method" : "predict"
+  }
+]
