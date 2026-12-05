@@ -117,10 +117,13 @@ def main():
     default = Path(__file__).resolve().parents[2] / "work/cadence-rebuild-20261204/model/bundle-v3-positive"
     ap.add_argument("--bundle", default=str(default))
     ap.add_argument("--port", type=int, default=8765)
+    # Loopback by default. Pass this Mac's private network address (e.g. 192.168.1.20) so an
+    # iPhone on the same network can reach the service; the app only accepts private addresses.
+    ap.add_argument("--host", default="127.0.0.1")
     args = ap.parse_args()
     Handler.analyzer = Analyzer(args.bundle)
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"Cadence model {Handler.analyzer.model_version} on http://127.0.0.1:{args.port}", flush=True)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"Cadence model {Handler.analyzer.model_version} on http://{args.host}:{args.port}", flush=True)
     server.serve_forever()
 
 
