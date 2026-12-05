@@ -38,11 +38,12 @@ struct PracticeWordText: View {
 struct VoiceStage<Overlay: View>: View {
   let mode: WaveformView.Mode
   let levels: [Float]
+  var height: CGFloat = 84
   @ViewBuilder var overlay: () -> Overlay
 
   var body: some View {
     WaveformView(mode: mode, levels: levels)
-      .frame(height: 84)
+      .frame(height: height)
       .frame(maxWidth: .infinity)
       .overlay(alignment: .bottom) { overlay() }
   }

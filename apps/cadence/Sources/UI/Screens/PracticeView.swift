@@ -80,12 +80,14 @@ private struct PracticeWordScreen: View {
         Spacer(minLength: 8)
         wordBlock
         Spacer(minLength: 12)
-
-        stage
-          .padding(.horizontal, Theme.gutter)
-
-        Spacer(minLength: 12)
       }
+
+      // Pinned above the microphone so the waveform, the live guide and the answer are
+      // always in view while the child is holding the button.
+      stage
+        .padding(.horizontal, Theme.gutter)
+        .padding(.top, 8)
+        .frame(minHeight: 150, alignment: .top)
 
       controls
         .padding(.horizontal, Theme.gutter)
@@ -105,7 +107,8 @@ private struct PracticeWordScreen: View {
           }
         }
       }
-      .presentationDetents([.medium, .large])
+      .presentationDetents([.large])
+      .presentationBackground(Theme.paper)
     }
     .sensoryFeedback(trigger: model.resultCount) { _, _ in
       switch model.result?.outcome {
@@ -123,7 +126,8 @@ private struct PracticeWordScreen: View {
     }
     // A call, Siri or leaving the app ends a recording; it never counts as a try.
     .onChange(of: scenePhase) { _, phase in
-      if phase == .background { playback.stop() }
+      if phase == .active { tryController.warmUp() }
+      if phase == .background { playback.stop(); tryController.coolDown() }
       if phase == .background || (phase == .inactive && tryController.phase == .recording) {
         model.interrupt()
       }
@@ -133,7 +137,9 @@ private struct PracticeWordScreen: View {
       playback.stop()
       model.interrupt()
     }
+    .onAppear { tryController.warmUp() }
     .onDisappear {
+      tryController.coolDown()
       mirrorOn = false
       model.interrupt()
       app.faceTracker.stop()
@@ -233,11 +239,12 @@ private struct PracticeWordScreen: View {
   @ViewBuilder
   private var stage: some View {
     VStack(spacing: 12) {
-      VoiceStage(mode: waveMode, levels: tryController.levels) { EmptyView() }
+      // The live guide needs the room while recording, so the waveform gets shorter.
+      VoiceStage(mode: waveMode, levels: tryController.levels, height: showsAcousticGuide ? 40 : 84) {
+        EmptyView()
+      }
       if showsAcousticGuide {
         AcousticGuideSlot(guide: tryController.acousticGuide, soundID: soundID)
-          .padding(.vertical, 14)
-          .ruled()
           .transition(.opacity)
       } else if let copy = model.copy, let result = model.result {
         ResultBanner(tone: tone(result.outcome), headline: copy.headline, detail: line(copy, result))
@@ -253,6 +260,7 @@ private struct PracticeWordScreen: View {
     }
     .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.resultCount)
     .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.result == nil)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showsAcousticGuide)
   }
 
   @ViewBuilder

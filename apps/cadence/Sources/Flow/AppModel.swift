@@ -49,7 +49,9 @@ final class AppModel {
     store: AppStore, service: (any AnalysisService)? = nil,
     makeRecorder: @escaping () -> any Recorder = { MicrophoneRecorder() },
     faceTracker: FaceTracker = FaceTracker(),
-    acousticGuide: (any AcousticGuide)? = PackageAcousticGuide()
+    // The live acoustic bar is off: families found a Lower/Higher bar during practice
+    // confusing (2026-12-05). The seam and package stay for a clearer design later.
+    acousticGuide: (any AcousticGuide)? = nil
   ) {
     self.acousticGuide = acousticGuide
     self.store = store

@@ -27,6 +27,29 @@ final class AudioSessionLease {
   }
 }
 
+/// When each sound starts and ends inside a word's recording (`Resources/Speech/word-sounds.json`).
+nonisolated enum WordSounds {
+  struct Sound: Sendable { let phone: String; let start: Double; let end: Double }
+
+  private static let table: [String: [Sound]] = {
+    guard let url = Bundle.main.url(forResource: "word-sounds", withExtension: "json"),
+      let data = try? Data(contentsOf: url),
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: [[Any]]]
+    else { return [:] }
+    return object.mapValues { rows in
+      rows.compactMap { row in
+        guard row.count == 3, let phone = row[0] as? String,
+          let start = (row[1] as? NSNumber)?.doubleValue,
+          let end = (row[2] as? NSNumber)?.doubleValue
+        else { return nil }
+        return Sound(phone: phone, start: start, end: end)
+      }
+    }
+  }()
+
+  static func sounds(for word: String) -> [Sound]? { table[word] }
+}
+
 /// Plays back the child's own recording.
 @Observable
 final class Playback {
@@ -75,8 +98,9 @@ final class Playback {
 
 /// Says a word aloud as an example. A synthesized voice is a stand-in until recorded
 /// examples exist; it is labelled "Hear it", never presented as a target to match exactly.
-/// Uses the voice chosen in Settings, or the most natural installed English voice
-/// (Premium, then Enhanced).
+/// Practice words use Cadence's own recorded voice (natural clips rendered from each word's
+/// dictionary pronunciation, `scripts/render_speech_clips.py`). Anything else, or a system
+/// voice chosen in Settings, uses that voice or the most natural installed English voice.
 @Observable
 final class WordSpeaker {
   private(set) var isSpeaking = false
@@ -86,6 +110,9 @@ final class WordSpeaker {
   private var current: AVSpeechUtterance?
   private let synthesizer = AVSpeechSynthesizer()
   @ObservationIgnored private var delegate: Delegate?
+  @ObservationIgnored private var clip: AVAudioPlayer?
+  @ObservationIgnored private var clipDelegate: ClipDelegate?
+  @ObservationIgnored private var soundingOut: Task<Void, Never>?
 
   init() {
     let delegate = Delegate { [weak self] speaking, utterance in
@@ -100,14 +127,18 @@ final class WordSpeaker {
     synthesizer.delegate = delegate
   }
 
-  /// Speaks `text` with the chosen voice, or with `voiceIdentifier` for a preview.
-  func say(_ text: String, voiceIdentifier: String? = nil) {
+  /// Speaks `text` with the chosen voice, or with `voiceIdentifier` for a preview. An empty
+  /// identifier is Cadence's voice: a practice word plays its recorded clip.
+  func say(_ text: String, voiceIdentifier: String? = nil, slow: Bool = false) {
     synthesizer.stopSpeaking(at: .immediate)
+    stopClip()
     guard (try? audio.acquire()) != nil else { return }
     spokenText = text
+    let identifier = voiceIdentifier ?? Preferences.voiceIdentifier
+    if identifier.isEmpty, let url = Self.clipURL(for: text), playClip(url, slow: slow) { return }
     let utterance = AVSpeechUtterance(string: text)
-    utterance.voice = Self.voice(identifier: voiceIdentifier ?? Preferences.voiceIdentifier)
-    utterance.rate = Float(Preferences.speechRate)
+    utterance.voice = Self.voice(identifier: identifier)
+    utterance.rate = Float(slow ? min(Preferences.speechRate, 0.36) : Preferences.speechRate)
     utterance.pitchMultiplier = 1.0
     utterance.preUtteranceDelay = 0.05
     current = utterance
@@ -115,10 +146,106 @@ final class WordSpeaker {
   }
 
   func stop() {
+    soundingOut?.cancel()
+    soundingOut = nil
     synthesizer.stopSpeaking(at: .immediate)
+    stopClip()
     current = nil
     audio.release()
     isSpeaking = false
+  }
+
+  // MARK: Sounding out
+
+  /// Says a practice word one sound at a time, each when the mouth reaches it (`starts`, in
+  /// seconds from now), then the whole word at `blendAt`. The sounds are cut from the word's
+  /// own recording at times found offline (`scripts/align_speech_clips.py`). Returns false
+  /// when there is no recording or the timings don't match these phones.
+  @discardableResult
+  func soundOut(_ text: String, phones: [String], starts: [Double], blendAt: Double) -> Bool {
+    stop()
+    guard Preferences.voiceIdentifier.isEmpty, let url = Self.clipURL(for: text),
+      let sounds = WordSounds.sounds(for: text), sounds.map(\.phone) == phones,
+      sounds.count == starts.count, let player = try? AVAudioPlayer(contentsOf: url),
+      (try? audio.acquire()) != nil
+    else { return false }
+    player.enableRate = true
+    player.rate = 0.75
+    player.prepareToPlay()
+    spokenText = text
+    let rate = Double(player.rate)
+    soundingOut = Task { [weak self] in
+      let begin = ContinuousClock.now
+      // A beat after each shape starts to form, so the sound matches what's on screen.
+      for (sound, start) in zip(sounds, starts) {
+        try? await Task.sleep(until: begin + .seconds(start + 0.25))
+        guard !Task.isCancelled else { return }
+        player.currentTime = sound.start
+        player.play()
+        try? await Task.sleep(for: .seconds(max(sound.end - sound.start, 0.06) / rate))
+        player.pause()
+      }
+      try? await Task.sleep(until: begin + .seconds(blendAt))
+      guard !Task.isCancelled, let self else { return }
+      self.soundingOut = nil
+      // Then the whole word, at the normal pace.
+      self.say(text)
+    }
+    return true
+  }
+
+  // MARK: Recorded clips
+
+  /// The bundled clip for a practice word, e.g. "yo-yo" -> word-yo-yo.m4a.
+  static func clipURL(for text: String) -> URL? {
+    Bundle.main.url(forResource: clipName(for: text), withExtension: "m4a")
+  }
+
+  static func clipName(for text: String) -> String {
+    let slug = text.lowercased().unicodeScalars.map {
+      CharacterSet.alphanumerics.contains($0) && $0.isASCII ? String($0) : "-"
+    }.joined()
+    let trimmed = slug.split(separator: "-", omittingEmptySubsequences: true).joined(separator: "-")
+    return "word-" + trimmed
+  }
+
+  private func playClip(_ url: URL, slow: Bool) -> Bool {
+    guard let player = try? AVAudioPlayer(contentsOf: url) else { return false }
+    let delegate = ClipDelegate { [weak self, weak player] in
+      guard let self, let player, self.clip === player else { return }
+      self.clip = nil
+      self.isSpeaking = false
+      self.audio.release()
+    }
+    player.delegate = delegate
+    // Slow / Normal / Fast in Settings, around the recorded pace.
+    player.enableRate = true
+    let pace = min(max(Preferences.speechRate / 0.45, 0.75), 1.2)
+    player.rate = Float(slow ? min(pace, 0.8) : pace)
+    clip = player
+    clipDelegate = delegate
+    guard player.play() else {
+      clip = nil
+      return false
+    }
+    isSpeaking = true
+    return true
+  }
+
+  private func stopClip() {
+    guard let clip else { return }
+    clip.stop()
+    self.clip = nil
+    isSpeaking = false
+  }
+
+  private final class ClipDelegate: NSObject, AVAudioPlayerDelegate {
+    let onFinish: @MainActor () -> Void
+    init(onFinish: @escaping @MainActor () -> Void) { self.onFinish = onFinish }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+      Task { @MainActor in self.onFinish() }
+    }
   }
 
   /// The chosen voice if it is still installed, else the best English voice.

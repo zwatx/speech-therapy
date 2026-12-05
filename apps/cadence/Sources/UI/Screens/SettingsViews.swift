@@ -46,7 +46,7 @@ struct SettingsView: View {
               VoicePickerView()
             } label: {
               row("Voice") {
-                Text(WordSpeaker.voice(identifier: voiceID)?.name ?? "Default")
+                Text(voiceID.isEmpty ? "Cadence" : WordSpeaker.voice(identifier: voiceID)?.name ?? "Cadence")
                   .foregroundStyle(Theme.muted)
                 chevron
               }
@@ -314,9 +314,9 @@ struct VoicePickerView: View {
   var body: some View {
     List {
       Section {
-        row(title: "Automatic", detail: WordSpeaker.bestVoice()?.name, id: "")
+        row(title: "Cadence", detail: "Natural recordings of every practice word", id: "")
       } footer: {
-        Text("Uses the most natural voice on this iPhone.")
+        Text("Other phrases use the most natural voice on this iPhone.")
       }
       ForEach(qualities, id: \.self) { quality in
         Section(title(for: quality)) {
@@ -357,7 +357,8 @@ struct VoicePickerView: View {
   private func row(title: String, detail: String?, id: String) -> some View {
     Button {
       voiceID = id
-      app.speaker.say("Let’s practice. Rabbit.", voiceIdentifier: id)
+      // Cadence's voice speaks practice words; a system voice previews a full phrase.
+      app.speaker.say(id.isEmpty ? "rabbit" : "Let’s practice. Rabbit.", voiceIdentifier: id)
     } label: {
       HStack {
         VStack(alignment: .leading, spacing: 2) {
@@ -408,6 +409,9 @@ struct LicensesView: View {
         Text(PracticeVocabulary.license)
           .font(.footnote.monospaced())
           .foregroundStyle(Theme.muted)
+        Text(
+          "Practice words are spoken with Kokoro-82M (hexgrad, Apache License 2.0), rendered ahead of time from each word's dictionary pronunciation."
+        )
       }
       .padding(Theme.gutter)
     }

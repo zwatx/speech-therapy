@@ -259,6 +259,8 @@ private struct CheckWordStep: View {
       if case .again(let copy) = stage { Announce.say(copy.spoken) }
     }
     .onChange(of: scenePhase) { _, phase in
+      if phase == .active { tryController.warmUp() }
+      if phase == .background { tryController.coolDown() }
       if phase == .background || (phase == .inactive && tryController.phase == .recording) {
         model.interrupt()
       }
@@ -266,6 +268,8 @@ private struct CheckWordStep: View {
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in model.interrupt()
     }
+    .onAppear { tryController.warmUp() }
+    .onDisappear { tryController.coolDown() }
     .alert(
       "Cadence needs the microphone",
       isPresented: Binding(get: { tryController.micDenied }, set: { tryController.micDenied = $0 })
