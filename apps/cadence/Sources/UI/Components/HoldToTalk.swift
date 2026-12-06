@@ -135,11 +135,18 @@ struct HoldToTalkButton: View {
   }
 }
 
-/// One short line under the microphone.
+/// One short line under the microphone. While the service is still listening after a few
+/// seconds, it offers Cancel instead, so a slow or missing answer never strands the child.
 struct RecordHint: View {
+  static let cancelDelay: Duration = .seconds(3)
+
   let mode: HoldToTalkButton.Mode
   let holdToTalk: Bool
   var override: String?
+  /// Drops the answer still on its way; the try doesn't count.
+  var cancel: (() -> Void)?
+  @State private var offersCancel = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     Text(override ?? text)
@@ -147,7 +154,27 @@ struct RecordHint: View {
       .foregroundStyle(Theme.muted)
       .frame(minHeight: 20)
       .contentTransition(.opacity)
-      .animation(.easeOut(duration: 0.15), value: text)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: text)
+      .opacity(offersCancel ? 0 : 1)
+      .overlay {
+        if offersCancel, let cancel {
+          Button("Cancel", action: cancel)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.accent)
+            .frame(minWidth: 88, minHeight: 44)
+            .contentShape(Rectangle())
+            .transition(.opacity)
+            .accessibilityHint("Stops waiting for feedback. This try won’t count.")
+            .accessibilityIdentifier("listening.cancel")
+        }
+      }
+      .task(id: mode) {
+        offersCancel = false
+        guard mode == .listening, cancel != nil else { return }
+        try? await Task.sleep(for: Self.cancelDelay)
+        guard !Task.isCancelled else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { offersCancel = true }
+      }
   }
 
   private var text: String {

@@ -71,8 +71,16 @@ nonisolated struct SoundProgress: Equatable, Sendable {
   /// beside `summary` use this, so the ring and its words describe the same tries.
   var recentClearRate: Double? { recentHeard == 0 ? nil : Double(recentClear) / Double(recentHeard) }
 
-  /// A short, honest line to sit beside the `recent` marks.
+  /// A short, child-facing line: clear tries when there are some, otherwise just the count.
+  /// It never says "not clear yet"; the full breakdown is `parentSummary`.
   var summary: String {
+    if recentClear > 0 { return "\(recentClear) clear" }
+    if totalTries > 0 { return totalTries == 1 ? "1 try" : "\(totalTries) tries" }
+    return "Not practiced yet"
+  }
+
+  /// The grown-up's line beside the `recent` marks on the Progress tab.
+  var parentSummary: String {
     if recentClear > 0 { return "\(recentClear) of \(recentHeard) clear" }
     if recentHeard > 0 { return "Not clear yet" }
     if withoutFeedback > 0 {

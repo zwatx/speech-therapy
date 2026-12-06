@@ -25,11 +25,13 @@ final class PracticeModel {
       words
       ?? WordLibrary.sessionWords(
         for: soundID, count: goal * 2, age: app.profile?.age, using: &generator)
-    if let first = app.debugFirstWord,
-      let word = WordLibrary.entries.first(where: { $0.text == first && $0.soundID == soundID })
-    {
-      list = [word] + list.filter { $0.text != first }
-    }
+    #if DEBUG
+      if let first = app.debugFirstWord,
+        let word = WordLibrary.entries.first(where: { $0.text == first && $0.soundID == soundID })
+      {
+        list = [word] + list.filter { $0.text != first }
+      }
+    #endif
     session = PracticeSession(soundID: soundID, words: list, goal: goal)
     tryController = app.newTry()
   }
@@ -38,14 +40,16 @@ final class PracticeModel {
   var word: PracticeWord? { session.currentWord }
   var serviceStatus: ServiceStatus { app.serviceStatus }
 
-  /// For the Debug end-to-end test only: what the service actually returned.
-  var debugVerdictLine: String? {
-    guard app.showsDebugVerdict, let result else { return nil }
-    let f = result.outcome.feedback
-    return "verdict=\(f?.verdict.rawValue ?? "none") heard=\(f?.heardPhone ?? "none") "
-      + "pattern=\(f?.pattern ?? "none") model=\(result.modelVersion ?? "none") "
-      + "error=\(result.serviceError)"
-  }
+  #if DEBUG
+    /// For the Debug end-to-end test only: what the service actually returned.
+    var debugVerdictLine: String? {
+      guard app.showsDebugVerdict, let result else { return nil }
+      let f = result.outcome.feedback
+      return "verdict=\(f?.verdict.rawValue ?? "none") heard=\(f?.heardPhone ?? "none") "
+        + "pattern=\(f?.pattern ?? "none") model=\(result.modelVersion ?? "none") "
+        + "error=\(result.serviceError)"
+    }
+  #endif
 
   var copy: FeedbackCopy? {
     guard let result, let word else { return nil }
@@ -91,6 +95,12 @@ final class PracticeModel {
   /// Ends a recording that was interrupted (call, Siri, leaving the app). It never counts.
   func interrupt() {
     if tryController.awaitingPermission || tryController.phase == .recording { tryController.cancel() }
+  }
+
+  /// Leaving the app or tapping Cancel while the service is listening: drop that answer.
+  /// The try never counts, and the same word is ready again.
+  func cancelListening() {
+    if tryController.phase == .listening { tryController.cancel() }
   }
 
   /// Same word, one more go: back to the ready state, so the child can listen first.
@@ -197,6 +207,12 @@ final class SoundCheckModel {
   /// Ends a recording that was interrupted. It never counts.
   func interrupt() {
     if tryController.awaitingPermission || tryController.phase == .recording { tryController.cancel() }
+  }
+
+  /// Leaving the app or tapping Cancel while the service is listening: drop that answer.
+  /// The word is asked again and nothing is saved.
+  func cancelListening() {
+    if tryController.phase == .listening { tryController.cancel() }
   }
 
   /// Whether closing now would throw away words already said.

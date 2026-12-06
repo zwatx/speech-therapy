@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The end of a practice session: how the ten tries went, word by word.
+/// The end of a practice session: the clear words, big, then every word.
 struct SessionSummaryView: View {
   @Environment(AppModel.self) private var app
   let model: PracticeModel
@@ -8,7 +8,7 @@ struct SessionSummaryView: View {
   let again: () -> Void
 
   @State private var appeared = false
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var burst = 0
 
   private var tally: PracticeSession.Tally { model.session.tally }
 
@@ -26,10 +26,12 @@ struct SessionSummaryView: View {
     }
     .safeAreaInset(edge: .bottom) {
       VStack(spacing: 6) {
-        Button("Done", action: done)
+        Button("Practice again", action: again)
           .buttonStyle(.primary)
+          .accessibilityIdentifier("summary.again")
+        Button("Done", action: done)
+          .buttonStyle(.quiet)
           .accessibilityIdentifier("summary.done")
-        Button("Practice again", action: again).buttonStyle(.quiet)
       }
       .padding(.horizontal, Theme.gutter)
       .padding(.vertical, 10)
@@ -37,21 +39,33 @@ struct SessionSummaryView: View {
     }
     .sensoryFeedback(.success, trigger: appeared && model.session.triesUsed > 0)
     .onAppear {
-      withAnimation(reduceMotion ? nil : .spring(duration: 0.9, bounce: 0.2).delay(0.15)) {
-        appeared = true
-      }
+      appeared = true
+      // ClearBurst skips itself with Reduce Motion.
+      if tally.clear > 0 { burst += 1 }
     }
   }
 
+  /// The number of clear words, big, with a burst; before any clear word, the sound itself.
   private var hero: some View {
     VStack(spacing: 16) {
       ZStack {
-        ProgressRing(value: appeared ? clearShare : 0, lineWidth: 16)
-        if let sound = model.sound {
+        if tally.clear > 0 {
+          VStack(spacing: 0) {
+            Text("\(tally.clear)")
+              .font(.system(size: 96, weight: .medium, design: .serif))
+              .foregroundStyle(Theme.clear)
+              .contentTransition(.numericText())
+            Text(tally.clear == 1 ? "clear word" : "clear words")
+              .font(.headline)
+              .foregroundStyle(Theme.muted)
+          }
+          .accessibilityElement(children: .combine)
+          ClearBurst(trigger: burst)
+        } else if let sound = model.sound {
           SoundBubble(sound: sound, size: 96, filled: true)
         }
       }
-      .frame(width: 170, height: 170)
+      .frame(minHeight: 140)
       Text(title)
         .font(.system(size: 34, weight: .medium, design: .serif))
         .multilineTextAlignment(.center)
@@ -59,16 +73,12 @@ struct SessionSummaryView: View {
     }
   }
 
-  private var clearShare: Double {
-    let heard = tally.clear + tally.tryAgain + tally.unsure
-    return heard == 0 ? 0 : Double(tally.clear) / Double(heard)
-  }
-
+  /// Neutral counts only: how many words, and any tries the service couldn't answer.
   private var chips: some View {
     HStack(spacing: 10) {
-      if tally.clear > 0 { chip("\(tally.clear)", "clear", Theme.clear) }
-      if tally.tryAgain > 0 { chip("\(tally.tryAgain)", "try again", Theme.again) }
-      if tally.unsure > 0 { chip("\(tally.unsure)", "not yet", Theme.accent) }
+      if model.session.triesUsed > 0 {
+        chip("\(model.session.triesUsed)", model.session.triesUsed == 1 ? "word" : "words", Theme.ink)
+      }
       if tally.withoutFeedback > 0 { chip("\(tally.withoutFeedback)", "no feedback", Theme.muted) }
     }
   }
@@ -83,17 +93,23 @@ struct SessionSummaryView: View {
     .accessibilityElement(children: .combine)
   }
 
+  /// Every word: clear ones marked in green, the rest listed quietly, never as misses.
   private var words: some View {
     VStack(spacing: 0) {
       ForEach(Array(model.session.tries.enumerated()), id: \.offset) { index, attempt in
+        let clear = attempt.outcome.isClear
         HStack(spacing: 12) {
-          Image(systemName: symbol(attempt.outcome))
+          Image(systemName: "checkmark.circle.fill")
             .font(.title3)
-            .foregroundStyle(color(attempt.outcome))
+            .foregroundStyle(Theme.clear)
             .frame(width: 28)
+            .opacity(clear ? 1 : 0)
             .accessibilityHidden(true)
-          PracticeWordText(word: attempt.word, highlight: color(attempt.outcome), size: 24)
-            .accessibilityRemoveTraits(.isHeader)
+          PracticeWordText(
+            word: attempt.word, highlight: clear ? Theme.clear : Theme.muted,
+            color: clear ? Theme.ink : Theme.muted, size: 24
+          )
+          .accessibilityRemoveTraits(.isHeader)
           Spacer(minLength: 12)
           Text(label(attempt))
             .font(.subheadline)
@@ -117,40 +133,16 @@ struct SessionSummaryView: View {
     if tally.clear + tally.tryAgain == 0 {
       return name.map { "Thanks for practicing, \($0)!" } ?? "Thanks for practicing!"
     }
-    if tally.clear >= 7 { return name.map { "Great job, \($0)!" } ?? "Great job!" }
+    if tally.clear >= 5 { return name.map { "Great job, \($0)!" } ?? "Great job!" }
     return name.map { "Nice work, \($0)!" } ?? "Nice work!"
   }
 
+  /// Only clear tries and tries without feedback get a word; nothing names what was heard.
   private func label(_ attempt: PracticeSession.Try) -> String {
     switch attempt.outcome {
-    case .clear: return "Clear"
-    case .unsure: return "Not clear yet"
-    case .noFeedback: return "No feedback"
-    case .tryAgain(let f):
-      if let heard = Spelling.namedRespelling(
-        of: attempt.word, verdict: f.verdict, heardPhone: f.heardPhone, pattern: f.pattern)
-      {
-        return "Sounded like “\(heard)”"
-      }
-      return "Try again"
-    case .notCaught, .differentWord: return ""
-    }
-  }
-
-  private func symbol(_ outcome: TryOutcome) -> String {
-    switch outcome {
-    case .clear: "checkmark.circle.fill"
-    case .tryAgain: "arrow.counterclockwise.circle.fill"
-    case .unsure: "circle.dashed"
-    default: "minus.circle"
-    }
-  }
-
-  private func color(_ outcome: TryOutcome) -> Color {
-    switch outcome {
-    case .clear: Theme.clear
-    case .tryAgain: Theme.again
-    default: Theme.muted
+    case .clear: "Clear"
+    case .noFeedback: "No feedback"
+    case .unsure, .tryAgain, .notCaught, .differentWord: ""
     }
   }
 }

@@ -2,16 +2,23 @@ import AVFoundation
 import SwiftUI
 
 /// The sound check, presented full screen: a short intro, twelve words, then results.
+/// From first-run setup the intro is skipped: setup's last page already explains the check.
 struct SoundCheckView: View {
   @Environment(AppModel.self) private var app
+  var skipIntro = false
   @State private var model: SoundCheckModel?
 
   var body: some View {
     ZStack {
       AmbientBackground(tint: Theme.accent)
-      if let model { SoundCheckContent(model: model, close: close) }
+      if let model { SoundCheckContent(model: model, skipIntro: skipIntro, close: close) }
     }
-    .onAppear { if model == nil { model = SoundCheckModel(app: app) } }
+    .onAppear {
+      guard model == nil else { return }
+      let model = SoundCheckModel(app: app)
+      self.model = model
+      if skipIntro { Task { await model.begin() } }
+    }
   }
 
   private func close() {
@@ -23,6 +30,7 @@ struct SoundCheckView: View {
 private struct SoundCheckContent: View {
   @Environment(AppModel.self) private var app
   let model: SoundCheckModel
+  let skipIntro: Bool
   let close: () -> Void
   @State private var choosingSound = false
   @State private var pickedSound: String?
@@ -32,9 +40,18 @@ private struct SoundCheckContent: View {
     Group {
       switch model.stage {
       case .intro:
-        CheckIntro(
-          name: model.name, firstTime: model.isFirstCheck,
-          begin: { Task { await model.begin() } }, close: close)
+        if skipIntro {
+          // Starting straight away: only the close button while the service is checked.
+          VStack(spacing: 0) {
+            TopBar(close: close) { EmptyView() }
+            Spacer()
+          }
+          .page()
+        } else {
+          CheckIntro(
+            name: model.name, firstTime: model.isFirstCheck,
+            begin: { Task { await model.begin() } }, close: close)
+        }
       case .word, .again:
         CheckWordStep(model: model, close: requestClose)
       case .serviceDown:
@@ -92,6 +109,7 @@ private struct HandbackView: View {
   let name: String?
   let next: () -> Void
   @State private var appeared = false
+  @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 40
 
   var body: some View {
     VStack(spacing: 0) {
@@ -99,7 +117,7 @@ private struct HandbackView: View {
       VStack(spacing: 24) {
         HeroSymbol(systemName: "hands.clap.fill", color: Theme.clear, size: 140)
         Text(name.map { "All done, \($0)!" } ?? "All done!")
-          .font(.system(size: 40, weight: .medium, design: .serif))
+          .font(.system(size: titleSize, weight: .medium, design: .serif))
           .multilineTextAlignment(.center)
           .accessibilityAddTraits(.isHeader)
         Label("Hand the phone to a grown-up", systemImage: "arrow.left.arrow.right")
@@ -126,6 +144,7 @@ private struct CheckIntro: View {
   let begin: () -> Void
   let close: () -> Void
   @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
+  @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 40
 
   var body: some View {
     VStack(spacing: 0) {
@@ -135,18 +154,14 @@ private struct CheckIntro: View {
         HeroSymbol(systemName: "waveform.badge.magnifyingglass", color: Theme.accent, size: 120)
         VStack(spacing: 8) {
           Text(firstTime ? "Sound check" : "Check again")
-            .font(.system(size: 40, weight: .medium, design: .serif))
+            .font(.system(size: titleSize, weight: .medium, design: .serif))
             .accessibilityAddTraits(.isHeader)
           Text("Hand the phone to \(name ?? "your child")")
             .font(.title3.weight(.medium))
             .foregroundStyle(Theme.muted)
         }
         .multilineTextAlignment(.center)
-        HStack(spacing: 12) {
-          step(holdToTalk ? "hand.tap.fill" : "hand.point.up.left.fill", holdToTalk ? "Hold" : "Tap")
-          step("text.bubble.fill", "Say it")
-          step(holdToTalk ? "hand.raised.fill" : "stop.fill", holdToTalk ? "Let go" : "Tap again")
-        }
+        TalkSteps(holdToTalk: holdToTalk)
       }
       .padding(.horizontal, Theme.gutter)
       Spacer()
@@ -157,6 +172,19 @@ private struct CheckIntro: View {
         .accessibilityIdentifier("check.begin")
     }
     .page()
+  }
+}
+
+/// How to record a word, as three pictures: hold, say it, let go (or tap, say it, tap again).
+struct TalkSteps: View {
+  let holdToTalk: Bool
+
+  var body: some View {
+    HStack(spacing: 12) {
+      step(holdToTalk ? "hand.tap.fill" : "hand.point.up.left.fill", holdToTalk ? "Hold" : "Tap")
+      step("text.bubble.fill", "Say it")
+      step(holdToTalk ? "hand.raised.fill" : "stop.fill", holdToTalk ? "Let go" : "Tap again")
+    }
   }
 
   private func step(_ symbol: String, _ text: String) -> some View {
@@ -184,18 +212,18 @@ private struct CheckWordStep: View {
   /// Identifies the press that may own the next recording; cleared on release.
   @State private var pressID: UUID?
   @State private var hint: String?
+  @State private var gatingSettings = false
 
   private var tryController: TryController { model.tryController }
 
   var body: some View {
     VStack(spacing: 0) {
       TopBar(close: close) {
-        Text("\(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
-          .font(.headline.monospacedDigit())
-          .frame(height: 44)
-          .contentTransition(.numericText())
-          .accessibilityLabel(
-            "Word \(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
+        // The same dashes as practice; the word number is for VoiceOver only.
+        TryProgress(
+          done: model.check.index, goal: model.check.words.count,
+          label: "Word \(min(model.check.index + 1, model.check.words.count)) of \(model.check.words.count)")
+          .accessibilityIdentifier("check.progress")
       } trailing: {
         Button(action: model.skip) { Image(systemName: "forward.fill") }
           .buttonStyle(.glassIcon)
@@ -203,13 +231,6 @@ private struct CheckWordStep: View {
           .accessibilityLabel("Skip this word")
           .accessibilityIdentifier("skip")
       }
-      ProgressView(value: model.check.progress)
-        .tint(Theme.ink)
-        .padding(.horizontal, 32)
-        .padding(.top, 4)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: model.check.progress)
-        .accessibilityHidden(true)
-
       FitOrScroll {
         Spacer(minLength: 16)
 
@@ -246,7 +267,8 @@ private struct CheckWordStep: View {
           start: pressStart, stop: pressEnd, cancel: pressCancel)
         RecordHint(
           mode: tryController.micMode, holdToTalk: holdToTalk,
-          override: tryController.recordError ? "The microphone didn’t start. Try again." : hint)
+          override: tryController.recordError ? "The microphone didn’t start. Try again." : hint,
+          cancel: model.cancelListening)
       }
       .padding(.bottom, 8)
     }
@@ -264,6 +286,8 @@ private struct CheckWordStep: View {
       if phase == .background || (phase == .inactive && tryController.phase == .recording) {
         model.interrupt()
       }
+      // An answer lost to leaving the app is dropped; the word is asked again.
+      if phase == .background { model.cancelListening() }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in model.interrupt()
@@ -274,13 +298,14 @@ private struct CheckWordStep: View {
       "Cadence needs the microphone",
       isPresented: Binding(get: { tryController.micDenied }, set: { tryController.micDenied = $0 })
     ) {
-      Button("Open Settings") {
-        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-      }
+      Button("Open Settings") { gatingSettings = true }
       Button("Not now", role: .cancel) { close() }
     } message: {
       Text("Turn on Microphone for Cadence in Settings so it can listen to each word.")
     }
+    .grownUpGate(
+      isPresented: $gatingSettings, message: "Turning on the microphone happens in Settings.",
+      perform: SystemSettings.open)
   }
 
   private var waveMode: WaveformView.Mode {

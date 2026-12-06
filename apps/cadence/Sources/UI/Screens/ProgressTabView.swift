@@ -19,14 +19,19 @@ struct ProgressTabView: View {
     NavigationStack {
       Group {
         if data.attempts.isEmpty && data.checks.isEmpty {
-          ContentUnavailableView {
-            Label("No practice yet", systemImage: "chart.bar")
-          } description: {
-            Text("Progress shows up here after the first try.")
-          } actions: {
-            Button("Start sound check") { app.cover = .soundCheck }
-              .buttonStyle(.pill)
+          VStack(spacing: 24) {
+            // Twelve small bubbles, four to a row: about 96 pt tall.
+            CheckSoundsCloud(bubbleSize: 26, spacing: 6, maxWidth: 26 * 4 + 6 * 3)
+            Text("Nothing here yet")
+              .font(.serif(.title2))
+              .accessibilityAddTraits(.isHeader)
+            Button("Start sound check") { app.cover = .soundCheck(skipIntro: false) }
+              .buttonStyle(.primary)
+              .accessibilityIdentifier("progress.start")
           }
+          .padding(.horizontal, Theme.gutter)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .page()
         } else {
           ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -60,7 +65,7 @@ struct ProgressTabView: View {
       Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
       stat("\(clear)", "clear", Theme.clear)
       Rectangle().fill(Theme.hairline).frame(width: 1, height: 44)
-      stat("\(days)", days == 1 ? "day" : "days", Theme.accent)
+      stat("\(days)", days == 1 ? "day" : "days", Theme.ink)
     }
     .padding(.vertical, 16)
   }
@@ -93,7 +98,7 @@ struct ProgressTabView: View {
                 HStack(alignment: .firstTextBaseline) {
                   Text(sound.example).font(.serif(.headline))
                   Spacer(minLength: 8)
-                  Text(p.summary)
+                  Text(p.parentSummary)
                     .font(.subheadline)
                     .foregroundStyle(Theme.muted)
                 }
@@ -109,7 +114,7 @@ struct ProgressTabView: View {
           .buttonStyle(.plain)
           .accessibilityElement(children: .ignore)
           .accessibilityLabel(sound.title)
-          .accessibilityValue(p.summary)
+          .accessibilityValue(p.parentSummary)
           .accessibilityAddTraits(.isButton)
         }
       }
@@ -141,26 +146,44 @@ struct ProgressTabView: View {
   }
 }
 
-/// The last five weeks, one square per day, darker on days with more tries.
+/// The weeks since the first try (up to five), one square per day, darker on days with more
+/// tries.
 struct PracticeCalendar: View {
   let attempts: [Attempt]
-  private let weeks = 5
+  static let maxWeeks = 5
+
+  /// The first day of the week containing `date`, by the person's calendar.
+  static func weekStart(of date: Date, calendar: Calendar = .current) -> Date {
+    let day = calendar.startOfDay(for: date)
+    let weekday = calendar.component(.weekday, from: day) - calendar.firstWeekday
+    return calendar.date(byAdding: .day, value: -((weekday + 7) % 7), to: day) ?? day
+  }
+
+  /// Calendar weeks from the first try's week through this one, from 1 to `maxWeeks`.
+  static func weeks(attempts: [Attempt], now: Date = .now, calendar: Calendar = .current) -> Int {
+    guard let first = attempts.map(\.date).min() else { return 1 }
+    let days =
+      calendar.dateComponents(
+        [.day], from: weekStart(of: first, calendar: calendar),
+        to: weekStart(of: now, calendar: calendar)
+      ).day ?? 0
+    return min(max(days / 7 + 1, 1), maxWeeks)
+  }
 
   var body: some View {
     let calendar = Calendar.current
     let counts = Dictionary(grouping: attempts) { calendar.startOfDay(for: $0.date) }
       .mapValues(\.count)
     let today = calendar.startOfDay(for: .now)
-    let weekday = calendar.component(.weekday, from: today) - calendar.firstWeekday
-    let thisWeekStart =
-      calendar.date(byAdding: .day, value: -((weekday + 7) % 7), to: today) ?? today
+    let weeks = Self.weeks(attempts: attempts)
+    let thisWeekStart = Self.weekStart(of: today, calendar: calendar)
     let start = calendar.date(byAdding: .day, value: -7 * (weeks - 1), to: thisWeekStart) ?? today
-    let practicedDays = counts.keys.filter { $0 >= start }.count
+    let practicedDays = counts.count
 
     VStack(alignment: .leading, spacing: 12) {
       HStack(alignment: .firstTextBaseline) {
         SectionTitle("Practice days")
-        Text("\(practicedDays) in \(weeks) weeks")
+        Text(practicedDays == 1 ? "1 day so far" : "\(practicedDays) days so far")
           .font(.subheadline)
           .foregroundStyle(Theme.muted)
           .fixedSize()
@@ -187,7 +210,8 @@ struct PracticeCalendar: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Practiced on \(practicedDays) days in the last \(weeks) weeks")
+    .accessibilityLabel(
+      "Practiced on \(practicedDays == 1 ? "1 day" : "\(practicedDays) days") so far")
   }
 
   private func cell(count: Int, isToday: Bool, isFuture: Bool) -> some View {

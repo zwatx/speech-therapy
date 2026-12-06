@@ -107,7 +107,7 @@ struct PressScaleStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
-      .animation(.spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
+      .animation(reduceMotion ? nil : .spring(duration: 0.2, bounce: 0.3), value: configuration.isPressed)
   }
 }
 

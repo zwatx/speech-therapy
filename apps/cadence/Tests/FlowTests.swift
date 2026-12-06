@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Cadence
@@ -230,7 +231,8 @@ struct ProgressTests {
     #expect(p.clearRate == 0.5)
     #expect(p.totalTries == 5)
     #expect(p.recent == [.unsure, .substitution, .correct, .correct])
-    #expect(p.summary == "2 of 4 clear")
+    #expect(p.summary == "2 clear")
+    #expect(p.parentSummary == "2 of 4 clear")
   }
 
   @Test func summaryDescribesTheSameTriesAsTheMarks() {
@@ -241,7 +243,8 @@ struct ProgressTests {
     attempts.append(attempt(unsure, session: a, minutesAgo: 1))
     let p = SoundProgress(soundID: "r", attempts: attempts)
     #expect(p.recent.count == 10)
-    #expect(p.summary == "9 of 10 clear")  // the marks: 9 clear + 1 unsure
+    #expect(p.parentSummary == "9 of 10 clear")  // the marks: 9 clear + 1 unsure
+    #expect(p.summary == "9 clear")
     #expect(p.heard == 12 && p.clear == 9)  // all-time numbers stay separate
     // A ring beside the summary uses the same ten tries, not the all-time rate.
     #expect(p.recentClearRate == 0.9)
@@ -252,12 +255,19 @@ struct ProgressTests {
     let p = SoundProgress(
       soundID: "r", attempts: [attempt(unsure, session: UUID(), minutesAgo: 1)])
     #expect(p.clearRate == 0)
-    #expect(p.summary == "Not clear yet")
+    // Child-facing: just the count, never "not clear yet". The Progress tab keeps the detail.
+    #expect(p.summary == "1 try")
+    #expect(p.parentSummary == "Not clear yet")
     let offline = SoundProgress(
       soundID: "r", attempts: [attempt(.noFeedback, session: UUID(), minutesAgo: 1)])
-    #expect(offline.summary == "1 try, no feedback yet")
+    #expect(offline.summary == "1 try")
+    #expect(offline.parentSummary == "1 try, no feedback yet")
     #expect(offline.clearRate == nil)
     #expect(SoundProgress(soundID: "r", attempts: []).summary == "Not practiced yet")
+    let two = SoundProgress(
+      soundID: "r",
+      attempts: [attempt(unsure, session: UUID(), minutesAgo: 2), attempt(.noFeedback, session: UUID(), minutesAgo: 1)])
+    #expect(two.summary == "2 tries")
   }
 
   @Test func groupsPracticeSessionsNewestFirst() {
@@ -292,6 +302,27 @@ struct ProgressTests {
     #expect(a.pattern == "gliding")
     #expect(a.modelVersion == "v2")
   }
+
+  /// The practice calendar shows the weeks since the first try, from one to five.
+  @Test func calendarWeeksSinceTheFirstTry() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    calendar.firstWeekday = 1  // Sunday
+    let wednesday = Date(timeIntervalSince1970: 1_765_324_800)  // 2025-12-10, a Wednesday
+    func tried(daysAgo: Double) -> Attempt {
+      Attempt(
+        date: wednesday.addingTimeInterval(-daysAgo * 86_400), kind: .practice, sessionID: UUID(),
+        word: r, outcome: clear)
+    }
+    func weeks(_ attempts: [Attempt]) -> Int {
+      PracticeCalendar.weeks(attempts: attempts, now: wednesday, calendar: calendar)
+    }
+    #expect(weeks([]) == 1)
+    #expect(weeks([tried(daysAgo: 3)]) == 1)  // Sunday of this week
+    #expect(weeks([tried(daysAgo: 4)]) == 2)  // last Saturday
+    #expect(weeks([tried(daysAgo: 1), tried(daysAgo: 17)]) == 3)
+    #expect(weeks([tried(daysAgo: 200)]) == 5)
+  }
 }
 
 @Suite("Store")
@@ -323,6 +354,37 @@ struct StoreTests {
     let store = AppStore(fileURL: url)
     #expect(store.data.profile == nil)
     #expect(FileManager.default.fileExists(atPath: url.appendingPathExtension("unreadable").path()))
+    // Told once, then not again.
+    #expect(store.foundUnreadableData)
+    store.acknowledgeUnreadableData()
+    #expect(!store.foundUnreadableData)
+  }
+
+  @Test func eraseClearsTheFeedbackServiceAddress() throws {
+    let suite = "cadence-erase-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    AnalysisEndpoint.setBaseURL(URL(string: "http://192.168.1.20:8765"), in: defaults)
+    #expect(AnalysisEndpoint.baseURL(in: defaults).host() == "192.168.1.20")
+    let store = AppStore.inMemory()
+    store.saveProfile(Profile(name: "Maya", age: 7))
+    let recordings = URL.temporaryDirectory.appending(path: "cadence-none-\(UUID().uuidString)")
+    try store.eraseEverything(recordings: recordings, defaults: defaults)
+    #expect(AnalysisEndpoint.baseURL(in: defaults) == AnalysisEndpoint.defaultBaseURL)
+    #expect(defaults.string(forKey: "analysis.baseURL") == nil)
+    #expect(store.data.profile == nil)
+  }
+
+  @Test func failedSaveIsReported() throws {
+    // A file where the store's folder should be: every write fails.
+    let blocker = URL.temporaryDirectory.appending(path: "cadence-blocker-\(UUID().uuidString)")
+    try Data().write(to: blocker)
+    defer { try? FileManager.default.removeItem(at: blocker) }
+    let store = AppStore(fileURL: blocker.appending(path: "cadence.json"))
+    #expect(!store.saveFailed)
+    store.saveProfile(Profile(name: "", age: 8))
+    #expect(store.saveFailed)
+    #expect(store.data.profile?.age == 8)  // practice carries on in memory
   }
 
   @Test func excludesExistingRecoveryAndAtomicReplacementsFromBackup() throws {
@@ -448,8 +510,8 @@ struct PracticeModelTests {
       Issue.record("expected to be asked again, got \(model.stage)")
       return
     }
-    #expect(copy.headline == "I couldn’t match that to “key.”")
-    #expect(copy.detail == "Listen first, then try again.")
+    #expect(copy.headline == "Hmm, I didn’t hear “key”.")
+    #expect(copy.detail == "Tap Hear it, then try again.")
     await model.startRecording()
     await model.stopRecording()
     #expect(model.stage == .word)
@@ -482,6 +544,84 @@ struct PracticeModelTests {
     await model.stopRecording()
     #expect(model.stage == .serviceDown)
     #expect(app.store.data.attempts.isEmpty)
+  }
+}
+
+@Suite("Grown-up gate")
+struct GrownUpGateTests {
+  @Test func settingsStayOpenUntilTheAppGoesToTheBackground() {
+    var lock = GrownUpLock()
+    #expect(!lock.settingsOpen)
+    lock.unlockSettings()
+    #expect(lock.settingsOpen)
+    // Control Center or a call banner only makes the app inactive.
+    lock.scenePhaseChanged(to: .inactive)
+    lock.scenePhaseChanged(to: .active)
+    #expect(lock.settingsOpen)
+    lock.scenePhaseChanged(to: .background)
+    #expect(!lock.settingsOpen)
+  }
+
+  @Test @MainActor func onlyTheDebugArgumentSkipsTheGate() {
+    #expect(!AppModel.launch(arguments: ["-cadence-ui-test"]).grownUp.settingsOpen)
+    let skipped = AppModel.launch(arguments: ["-cadence-ui-test", "-cadence-skip-gate"])
+    #expect(skipped.grownUp.bypassed)
+    skipped.grownUp.scenePhaseChanged(to: .background)
+    #expect(skipped.grownUp.settingsOpen)
+  }
+}
+
+/// Never answers: the request only ends when the try is cancelled.
+nonisolated private struct SilentService: AnalysisService {
+  func health() async throws -> ServiceHealth { throw AnalysisError.unreachable }
+  func analyze(_ request: AnalysisRequest, audio: URL) async throws -> AnalysisResponse {
+    try await Task.sleep(for: .seconds(60))
+    throw AnalysisError.unreachable
+  }
+}
+
+@Suite("Cancelling while the service listens")
+@MainActor
+struct CancelListeningTests {
+  @Test func cancelledPracticeTryIsNotCounted() async {
+    let app = AppModel(
+      store: .inMemory(), service: SilentService(), makeRecorder: { SilentRecorder() },
+      faceTracker: FaceTracker(isSupported: false))
+    let model = PracticeModel(app: app, soundID: "r")
+    let word = model.word
+    await model.startRecording()
+    let stop = Task { await model.stopRecording() }
+    while model.tryController.phase != .listening { await Task.yield() }
+    let started = Date.now
+    model.cancelListening()
+    await stop.value
+    #expect(Date.now.timeIntervalSince(started) < 5)  // the request itself was cancelled
+    #expect(model.result == nil)
+    #expect(model.session.triesUsed == 0)
+    #expect(model.resultCount == 0)
+    #expect(model.word == word)
+    #expect(model.tryController.phase == .idle)
+    #expect(app.store.data.attempts.isEmpty)
+    #expect(app.serviceStatus != .unavailable)  // not blamed on the service
+    model.close()
+  }
+
+  @Test func cancelledCheckWordIsAskedAgain() async {
+    let app = AppModel(
+      store: .inMemory(), service: SilentService(), makeRecorder: { SilentRecorder() },
+      faceTracker: FaceTracker(isSupported: false))
+    let model = SoundCheckModel(app: app)
+    let word = model.word
+    await model.startRecording()
+    let stop = Task { await model.stopRecording() }
+    while model.tryController.phase != .listening { await Task.yield() }
+    model.cancelListening()
+    await stop.value
+    #expect(model.stage == .intro)  // unchanged: not moved on, not "service down"
+    #expect(model.check.index == 0)
+    #expect(model.word == word)
+    #expect(app.store.data.attempts.isEmpty)
+    model.close()
   }
 }
 
