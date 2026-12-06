@@ -3,7 +3,7 @@
 Speech practice for children ages 6–12, built for iPhone. A 12-word sound check picks sounds to practice, and a local child phone-recognition service gives feedback on each try. Cadence is practice support, not diagnosis, and does not replace a speech-language pathologist.
 
 <p align="center">
-  <img src="docs/media/cadence/home.png" width="200" alt="Today tab greeting Maya with the R sound up next, a Start practice button, tries this week, and her three practice sounds">
+  <img src="docs/media/cadence/home.png" width="200" alt="Today tab greeting Maya with the R sound up next, a Start practice button, practice days this week, and her three practice sounds">
   &nbsp;
   <img src="docs/media/cadence/check-results.png" width="200" alt="Sound check results ring showing 8 of 12 sounds clear, the clear sounds as letters, and a Not clear yet list">
   &nbsp;
@@ -39,11 +39,11 @@ Built in SwiftUI (Swift 6, iOS 26+, XcodeGen) at [`apps/cadence`](apps/cadence/R
   &nbsp;
   <img src="docs/media/cadence/progress.png" width="200" alt="Progress tab with totals, a five-week practice calendar, and recent tries by sound">
   &nbsp;
-  <img src="docs/media/cadence/sound-detail.png" width="200" alt="R sound page with the side-view mouth diagram and the target lip shape from the front">
+  <img src="docs/media/cadence/sound-detail.png" width="200" alt="R sound page titled R, as in rabbit, with the side-view mouth diagram and the target lip shape">
 </p>
 
 <p align="center">
-  <img src="docs/media/cadence/session-summary.png" width="200" alt="Session summary after 10 TH tries showing 7 clear and 3 not clear yet">
+  <img src="docs/media/cadence/session-summary.png" width="200" alt="Session summary after 10 TH words showing 7 clear words and the words practiced">
   &nbsp;
   <img src="docs/media/cadence/home-dark.png" width="200" alt="Today tab in dark mode">
 </p>
