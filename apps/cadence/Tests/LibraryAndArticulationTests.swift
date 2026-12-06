@@ -189,14 +189,23 @@ struct RespellingSafetyTests {
     #expect(Spelling.heardSpelling(of: word, heardPhone: heard) == nil)
   }
 
-  @Test func fallbackSentenceIsDescriptive() throws {
+  @Test func namedSubstituteWithoutRespellingIsNotNamed() throws {
     let sit = try #require(WordLibrary.entries.first { $0.text == "sit" && $0.soundID == "s" })
     let feedback = TryOutcome.Feedback(
       verdict: .substitution, heardPhone: "SH", pattern: "palatalization", confidence: 0.8,
       start: 0, end: 0.1, modelVersion: "m")
     let copy = FeedbackCopy(outcome: .tryAgain(feedback), word: sit)
-    #expect(copy.headline == "The S came out more like an SH.")
-    #expect(!copy.headline.contains("“"))
+    #expect(copy.headline == "Let’s try the S again.")
+    #expect(!copy.spoken.contains("SH"))
+  }
+
+  /// How-sheet rows read as one line after the part name.
+  @Test func howRowsReadOnFromThePartName() {
+    #expect(HowItsMadeView.continuation(of: "Open a little", after: "Lips") == "open a little")
+    #expect(HowItsMadeView.continuation(of: "Voice off, soft air", after: "Voice") == "off, soft air")
+    #expect(HowItsMadeView.continuation(of: "Hum through your nose", after: "Voice") == "hum through your nose")
+    #expect(HowItsMadeView.continuation(of: "TH sound", after: "Tongue") == "TH sound")
+    #expect(HowItsMadeView.continuation(of: "", after: "Lips") == "")
   }
 
   @Test func selfSubstitutionIsNotNamed() throws {

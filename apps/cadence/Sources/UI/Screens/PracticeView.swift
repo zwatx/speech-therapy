@@ -50,6 +50,7 @@ private struct PracticeWordScreen: View {
   /// Identifies the press that may own the next recording; cleared on release.
   @State private var pressID: UUID?
   @State private var hint: String?
+  @State private var gatingSettings = false
 
   private var tryController: TryController { model.tryController }
   private var soundID: String { model.session.soundID }
@@ -70,6 +71,10 @@ private struct PracticeWordScreen: View {
         .opacity(countedResult ? 0 : 1)
         .accessibilityLabel("Skip")
         .accessibilityIdentifier("skip")
+      }
+
+      if app.store.saveFailed {
+        SaveFailedNotice().padding(.horizontal, Theme.gutter)
       }
 
       FitOrScroll {
@@ -102,8 +107,10 @@ private struct PracticeWordScreen: View {
         .navigationTitle("How to say \(model.sound?.name ?? "it")")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Done", systemImage: "checkmark") { showingHow = false }
+          ToolbarItem(placement: .cancellationAction) {
+            // Plain glass: ink, not the accent.
+            Button("Close", systemImage: "xmark") { showingHow = false }
+              .tint(Theme.ink)
           }
         }
       }
@@ -131,6 +138,8 @@ private struct PracticeWordScreen: View {
       if phase == .background || (phase == .inactive && tryController.phase == .recording) {
         model.interrupt()
       }
+      // An answer lost to leaving the app is dropped; that try never counts.
+      if phase == .background { model.cancelListening() }
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) {
       _ in
@@ -146,11 +155,14 @@ private struct PracticeWordScreen: View {
       playback.stop()
     }
     .alert("Cadence needs the microphone", isPresented: micAlert) {
-      Button("Open Settings", action: openSettings)
+      Button("Open Settings") { gatingSettings = true }
       Button("Not now", role: .cancel) { close() }
     } message: {
       Text("Turn on Microphone for Cadence in Settings so it can listen to each try.")
     }
+    .grownUpGate(
+      isPresented: $gatingSettings, message: "Turning on the microphone happens in Settings.",
+      perform: SystemSettings.open)
     .alert("Show a mirror?", isPresented: $askingForCamera) {
       Button("Turn on the mirror") { mirrorOn = true }
       Button("Not now", role: .cancel) {}
@@ -250,12 +262,14 @@ private struct PracticeWordScreen: View {
         ResultBanner(tone: tone(result.outcome), headline: copy.headline, detail: line(copy, result))
           .transition(reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity))
         if let lips = result.lips { LipLine(result: lips, soundID: soundID) }
-        if let debug = model.debugVerdictLine {
-          Color.clear.frame(width: 1, height: 1)
-            .accessibilityElement()
-            .accessibilityLabel(debug)
-            .accessibilityIdentifier("debug.verdict")
-        }
+        #if DEBUG
+          if let debug = model.debugVerdictLine {
+            Color.clear.frame(width: 1, height: 1)
+              .accessibilityElement()
+              .accessibilityLabel(debug)
+              .accessibilityIdentifier("debug.verdict")
+          }
+        #endif
       }
     }
     .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.15), value: model.resultCount)
@@ -303,13 +317,17 @@ private struct PracticeWordScreen: View {
           .accessibilityIdentifier("next")
         }
       }
+      // Room between the answer's detail line and the buttons.
+      .padding(.top, 16)
       .padding(.bottom, 8)
     } else {
       VStack(spacing: 2) {
         HoldToTalkButton(
           mode: tryController.micMode, level: tryController.level, holdToTalk: holdToTalk,
           start: pressStart, stop: pressEnd, cancel: pressCancel)
-        RecordHint(mode: tryController.micMode, holdToTalk: holdToTalk, override: hintText)
+        RecordHint(
+          mode: tryController.micMode, holdToTalk: holdToTalk, override: hintText,
+          cancel: model.cancelListening)
       }
     }
   }
@@ -428,10 +446,6 @@ private struct PracticeWordScreen: View {
     } else {
       mirrorOn = true
     }
-  }
-
-  private func openSettings() {
-    if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
   }
 }
 

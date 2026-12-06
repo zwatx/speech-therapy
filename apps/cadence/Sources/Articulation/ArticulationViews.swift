@@ -8,6 +8,7 @@ struct MirrorPanel: View {
   let tracker: FaceTracker
   let soundID: String
   @Environment(\.scenePhase) private var scenePhase
+  @State private var gatingSettings = false
 
   private var calibration: MouthCalibration {
     app.store.data.mouthCalibration ?? .uncalibrated
@@ -71,13 +72,9 @@ struct MirrorPanel: View {
             .foregroundStyle(.white)
             .multilineTextAlignment(.center)
           if tracker.state == .denied {
-            Button("Settings") {
-              if let url = URL(string: UIApplication.openSettingsURLString) {
-                UIApplication.shared.open(url)
-              }
-            }
-            .buttonStyle(PillButtonStyle(active: true))
-            .environment(\.colorScheme, .dark)
+            Button("Settings") { gatingSettings = true }
+              .buttonStyle(PillButtonStyle(active: true))
+              .environment(\.colorScheme, .dark)
           }
         }
         .padding(10)
@@ -86,6 +83,9 @@ struct MirrorPanel: View {
         .padding(8)
       }
     }
+    .grownUpGate(
+      isPresented: $gatingSettings, message: "Turning on the camera happens in Settings.",
+      perform: SystemSettings.open)
   }
 
   private func legend(dashed: Bool, _ text: String) -> some View {

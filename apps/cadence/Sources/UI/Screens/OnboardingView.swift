@@ -13,7 +13,10 @@ struct OnboardingView: View {
   @State private var name = ""
   @State private var age = 8
   @State private var showingNote = false
+  @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
   @FocusState private var nameFocused: Bool
+  @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 52
+  @ScaledMetric(relativeTo: .title) private var nameSize: CGFloat = 28
 
   private var displayName: String? {
     Profile(name: name, age: age).displayName
@@ -76,92 +79,111 @@ struct OnboardingView: View {
 
   // MARK: Pages
 
+  // Each page scrolls when it is taller than the screen, as at the largest text sizes.
   private var welcome: some View {
-    VStack(spacing: 28) {
-      Spacer()
+    FitOrScroll {
+      Spacer(minLength: 16)
       HeroWave()
         .frame(height: 150)
-        .padding(.horizontal, 24)
+        .padding(.horizontal, Theme.gutter + 24)
+        .padding(.bottom, 28)
       VStack(spacing: 10) {
         Text("Cadence")
-          .font(.system(size: 52, weight: .medium, design: .serif))
+          .font(.system(size: titleSize, weight: .medium, design: .serif))
           .accessibilityAddTraits(.isHeader)
         Text("Speech practice that listens.")
           .font(.title3.weight(.medium))
           .foregroundStyle(Theme.muted)
       }
       .multilineTextAlignment(.center)
-      Spacer()
+      .padding(.horizontal, Theme.gutter)
+      Spacer(minLength: 16)
     }
-    .padding(.horizontal, Theme.gutter)
   }
 
   private var namePage: some View {
-    VStack(spacing: 28) {
-      Spacer()
-      HeroSymbol(systemName: "person.crop.circle.badge.plus", size: 104)
-      Text("Who’s practicing?")
-        .font(.serif(.largeTitle))
-        .multilineTextAlignment(.center)
-        .accessibilityAddTraits(.isHeader)
-      TextField("First name", text: $name)
-        .font(.system(size: 28, weight: .medium, design: .serif))
-        .multilineTextAlignment(.center)
-        .textContentType(.givenName)
-        .textInputAutocapitalization(.words)
-        .autocorrectionDisabled()
-        .submitLabel(.next)
-        .focused($nameFocused)
-        .onSubmit { go(to: .age) }
-        .padding(.horizontal, 24)
-        .frame(height: 68)
-        .background(Capsule().fill(Theme.wash))
-        .padding(.horizontal, 12)
-        .accessibilityIdentifier("setup.name")
-      Text("Optional. It’s only used on this iPhone.")
-        .font(.footnote)
-        .foregroundStyle(Theme.muted)
-      Spacer()
-      Spacer()
+    FitOrScroll {
+      Spacer(minLength: 16)
+      VStack(spacing: 28) {
+        HeroSymbol(systemName: "person.crop.circle.badge.plus", size: 104)
+        Text("Who’s practicing?")
+          .font(.serif(.largeTitle))
+          .multilineTextAlignment(.center)
+          .accessibilityAddTraits(.isHeader)
+        TextField("First name", text: $name)
+          .font(.system(size: nameSize, weight: .medium, design: .serif))
+          .multilineTextAlignment(.center)
+          .textContentType(.givenName)
+          .textInputAutocapitalization(.words)
+          .autocorrectionDisabled()
+          .submitLabel(.next)
+          .focused($nameFocused)
+          .onSubmit { go(to: .age) }
+          .padding(.horizontal, 24)
+          .padding(.vertical, 8)
+          .frame(minHeight: 68)
+          .background(Capsule().fill(Theme.wash))
+          .padding(.horizontal, 12)
+          .accessibilityIdentifier("setup.name")
+        Text("Optional. It’s only used on this iPhone.")
+          .font(.footnote)
+          .foregroundStyle(Theme.muted)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.horizontal, Theme.gutter)
+      Spacer(minLength: 16)
+      Spacer(minLength: 16)
     }
-    .padding(.horizontal, Theme.gutter)
     .onAppear { nameFocused = true }
   }
 
   private var agePage: some View {
-    VStack(spacing: 28) {
-      Spacer()
-      Text(displayName.map { "How old is \($0)?" } ?? "How old are they?")
-        .font(.serif(.largeTitle))
-        .multilineTextAlignment(.center)
-        .accessibilityAddTraits(.isHeader)
-        .padding(.horizontal, Theme.gutter)
-      AgeDial(age: $age)
-      Text("Practice words are picked for this age.")
-        .font(.footnote)
-        .foregroundStyle(Theme.muted)
-      Spacer()
-      Spacer()
+    FitOrScroll {
+      Spacer(minLength: 16)
+      VStack(spacing: 28) {
+        Text(displayName.map { "How old is \($0)?" } ?? "How old are they?")
+          .font(.serif(.largeTitle))
+          .multilineTextAlignment(.center)
+          .accessibilityAddTraits(.isHeader)
+          .padding(.horizontal, Theme.gutter)
+        AgeDial(age: $age)
+        Text("Practice words are picked for this age.")
+          .font(.footnote)
+          .foregroundStyle(Theme.muted)
+          .multilineTextAlignment(.center)
+          .padding(.horizontal, Theme.gutter)
+      }
+      Spacer(minLength: 16)
+      Spacer(minLength: 16)
     }
   }
 
+  /// The sound check's only intro when it starts from setup: what it is, who holds the
+  /// phone, and how to record.
   private var readyPage: some View {
-    VStack(spacing: 28) {
-      Spacer()
-      CheckSoundsCloud()
-        .padding(.horizontal, 12)
-      VStack(spacing: 10) {
-        Text("Quick sound check")
-          .font(.serif(.largeTitle))
-          .accessibilityAddTraits(.isHeader)
-        Label("12 words · about 2 minutes", systemImage: "clock")
-          .font(.headline)
-          .foregroundStyle(Theme.muted)
+    FitOrScroll {
+      Spacer(minLength: 12)
+      VStack(spacing: 24) {
+        CheckSoundsCloud(bubbleSize: 46, spacing: 10, maxWidth: 46 * 6 + 10 * 5)
+        VStack(spacing: 8) {
+          Text("Quick sound check")
+            .font(.serif(.largeTitle))
+            .accessibilityAddTraits(.isHeader)
+          Text("12 words · about 2 minutes")
+            .font(.headline)
+            .foregroundStyle(Theme.muted)
+        }
+        .multilineTextAlignment(.center)
+        VStack(spacing: 16) {
+          Text("Hand the phone to \(displayName ?? "your child")")
+            .font(.title3.weight(.medium))
+            .multilineTextAlignment(.center)
+          TalkSteps(holdToTalk: holdToTalk)
+        }
       }
-      .multilineTextAlignment(.center)
-      Spacer()
+      .padding(.horizontal, Theme.gutter)
+      Spacer(minLength: 12)
     }
-    .padding(.horizontal, Theme.gutter)
   }
 
   // MARK: Actions
@@ -216,7 +238,7 @@ struct OnboardingView: View {
     app.store.saveProfile(Profile(name: name, age: age))
     app.tab = thenCheck ? .today : .sounds
     if thenCheck {
-      app.cover = .soundCheck
+      app.cover = .soundCheck(skipIntro: true)
     }
   }
 }
@@ -225,6 +247,7 @@ struct OnboardingView: View {
 struct PageDots: View {
   let count: Int
   let current: Int
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     HStack(spacing: 6) {
@@ -234,7 +257,7 @@ struct PageDots: View {
           .frame(width: index == current ? 22 : 8, height: 8)
       }
     }
-    .animation(.spring(duration: 0.3), value: current)
+    .animation(reduceMotion ? nil : .spring(duration: 0.3), value: current)
     .padding(.vertical, 10)
     .accessibilityElement()
     .accessibilityLabel("Step \(current + 1) of \(count)")
@@ -320,14 +343,17 @@ struct HeroWave: View {
 
 /// The twelve sounds in the check, floating in a loose cloud.
 struct CheckSoundsCloud: View {
+  var bubbleSize: CGFloat = 58
+  var spacing: CGFloat = 12
+  var maxWidth: CGFloat = 330
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var shown = false
 
   var body: some View {
     let sounds = Sounds.checkWords.compactMap { Sounds.sound(id: $0.soundID) }
-    FlowLayout(spacing: 12, lineSpacing: 12) {
+    FlowLayout(spacing: spacing, lineSpacing: spacing) {
       ForEach(Array(sounds.enumerated()), id: \.element.id) { index, sound in
-        SoundBubble(sound: sound, size: 58)
+        SoundBubble(sound: sound, size: bubbleSize)
           .scaleEffect(shown ? 1 : 0.4)
           .opacity(shown ? 1 : 0)
           .animation(
@@ -335,7 +361,7 @@ struct CheckSoundsCloud: View {
             value: shown)
       }
     }
-    .frame(maxWidth: 330)
+    .frame(maxWidth: maxWidth)
     .accessibilityHidden(true)
     .onAppear { shown = true }
   }
@@ -352,6 +378,9 @@ struct ParentNoteSheet: View {
           Label("Practice, not a diagnosis", systemImage: "heart.text.square")
           Label("Still learning to listen, so it can be wrong", systemImage: "ear")
           Label("Practice history stays on this iPhone", systemImage: "lock.iphone")
+          Label(
+            "Recordings are sent to the feedback service you set up on your home network",
+            systemImage: "wifi")
         }
         Section {
           Text(

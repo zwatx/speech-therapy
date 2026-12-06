@@ -7,13 +7,14 @@ struct SoundsView: View {
   private var data: AppData { app.store.data }
   private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 4)
 
-  /// Where in the mouth each sound is made, front to back.
-  static let groups: [(title: String, ids: [String])] = [
-    ("Lips", ["p", "b", "m", "w", "f", "v"]),
-    ("Tongue tip", ["t", "d", "n", "l", "th", "voiced-th"]),
-    ("Hissing sounds", ["s", "z", "sh", "zh", "ch", "j"]),
-    ("Back of the mouth", ["k", "g", "ng"]),
-    ("More sounds", ["r", "y", "h"]),
+  /// Where in the mouth each sound is made, front to back, with the sound whose side view
+  /// stands for the group.
+  static let groups: [(title: String, picture: String, ids: [String])] = [
+    ("Lips", "p", ["p", "b", "m", "w", "f", "v"]),
+    ("Tongue tip", "t", ["t", "d", "n", "l", "th", "voiced-th"]),
+    ("Hissy and buzzy", "s", ["s", "z", "sh", "zh", "ch", "j"]),
+    ("Back of the mouth", "k", ["k", "g", "ng"]),
+    ("More sounds", "r", ["r", "y", "h"]),
   ]
 
   var body: some View {
@@ -24,7 +25,7 @@ struct SoundsView: View {
             section("Your sounds", ids: data.focusSounds, identifierPrefix: "yours")
           }
           ForEach(Self.groups, id: \.title) { group in
-            section(group.title, ids: group.ids, identifierPrefix: "sound")
+            section(group.title, picture: group.picture, ids: group.ids, identifierPrefix: "sound")
           }
         }
         .padding(.horizontal, Theme.gutter)
@@ -39,13 +40,21 @@ struct SoundsView: View {
     }
   }
 
-  private func section(_ title: String, ids: [String], identifierPrefix: String)
-    -> some View
-  {
+  private func section(
+    _ title: String, picture: String? = nil, ids: [String], identifierPrefix: String
+  ) -> some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(title)
-        .font(.serif(.title3))
-        .accessibilityAddTraits(.isHeader)
+      HStack(spacing: 10) {
+        if let picture {
+          // A tiny side view of where the group's sounds are made.
+          MouthDiagram(placement: .forSound(picture), progress: 1)
+            .frame(width: 36, height: 30)
+            .accessibilityHidden(true)
+        }
+        Text(title)
+          .font(.serif(.title3))
+          .accessibilityAddTraits(.isHeader)
+      }
       LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
         ForEach(ids, id: \.self) { id in
           if let sound = Sounds.sound(id: id) {
@@ -65,8 +74,8 @@ struct SoundsView: View {
   }
 }
 
-/// One sound in the catalog: its letters, its example word, and a ring once it has
-/// heard tries. The family's sounds are filled.
+/// One sound in the catalog: its letters, its example word, and a ring once a recent try
+/// was clear. The family's sounds are filled.
 struct SoundCell: View {
   let sound: Sound
   let progress: SoundProgress
@@ -75,7 +84,7 @@ struct SoundCell: View {
   var body: some View {
     VStack(spacing: 6) {
       ZStack {
-        if let rate = progress.recentClearRate {
+        if progress.recentClear > 0, let rate = progress.recentClearRate {
           ProgressRing(value: rate, lineWidth: 3).frame(width: 62, height: 62)
         }
         SoundBubble(sound: sound, size: 52, filled: isYours)

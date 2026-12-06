@@ -139,12 +139,9 @@ struct CalibrationView: View {
         if finished == true {
           Button("Done", action: close).buttonStyle(.primary)
         } else if tracker.state == .denied {
-          Button("Open Settings") {
-            if let url = URL(string: UIApplication.openSettingsURLString) {
-              UIApplication.shared.open(url)
-            }
-          }
-          .buttonStyle(.primary)
+          // Mirror setup is only reached from Settings, already behind the grown-up gate.
+          Button("Open Settings", action: SystemSettings.open)
+            .buttonStyle(.primary)
         } else if cameraUndecided, tracker.state == .off {
           // The grown-up has read what the camera is for before iOS asks.
           Button("Turn on the camera") { Task { await tracker.start() } }

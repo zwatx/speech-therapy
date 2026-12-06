@@ -181,7 +181,7 @@ struct ContractTests {
 struct TryOutcomeTests {
   let rabbit = WordLibrary.word("rabbit", soundID: "r")!
 
-  @Test func substitutionBecomesTryAgainWithHeardWord() throws {
+  @Test func substitutionBecomesANeutralTryAgain() throws {
     let response = try ContractTests.decode(ContractTests.response(verdict: "substitution"))
     let outcome = TryOutcome(response: response, word: rabbit)
     guard case .tryAgain(let feedback) = outcome else {
@@ -190,10 +190,12 @@ struct TryOutcomeTests {
     }
     #expect(feedback.heardPhone == "W")
     #expect(outcome.countsAsTry)
+    // The service named what it heard; the copy still doesn't.
     let copy = FeedbackCopy(outcome: outcome, word: rabbit)
-    #expect(copy.headline == "That sounded like “wabbit.”")
-    #expect(copy.detail == "The R came out as a W.")
-    #expect(copy.tip?.contains("tongue back") == true)
+    #expect(copy.headline == "Let’s try the R again.")
+    #expect(copy.detail == "Tap Hear it, then have another go.")
+    #expect(copy.tip == SoundGuides.guide(for: "r").howTo)
+    #expect(!copy.spoken.contains("wabbit") && !copy.spoken.contains(" W"))
   }
 
   @Test func correctIsClear() throws {
@@ -204,7 +206,8 @@ struct TryOutcomeTests {
       Issue.record("expected clear")
       return
     }
-    #expect(FeedbackCopy(outcome: outcome, word: rabbit).headline.lowercased().contains("clear"))
+    let lines = (0..<3).map { FeedbackCopy(outcome: outcome, word: rabbit, variant: $0).headline }
+    #expect(lines == ["Nice one!", "Yes! A clear R.", "That R was clear!"])
     #expect(FeedbackCopy(outcome: outcome, word: rabbit).tip == nil)
   }
 
@@ -217,22 +220,27 @@ struct TryOutcomeTests {
       return
     }
     let copy = FeedbackCopy(outcome: outcome, word: rabbit)
-    #expect(copy.headline == "I couldn’t hear a clear R that time.")
-    #expect(copy.detail == "That’s OK. Try once more or go on.")
-    // A reminder of how the sound is made, not a correction.
-    #expect(copy.tip == SoundGuides.guide(for: "r").howTo)
+    #expect(copy.headline == "Not clear yet.")
+    #expect(copy.detail == "One more go, or tap Next.")
+    #expect(copy.tip == nil)
   }
 
-  /// Positive-only answers: "unsure" and an unmatched word must never tell a child they
-  /// were wrong or said the wrong word, for any word in the library.
-  @Test func positiveOnlyCopyNeverAccuses() {
+  /// No answer, not even an error verdict that names what was heard, may tell a child they
+  /// were wrong, said the wrong word, or what it sounded like, for any word in the library.
+  @Test func copyNeverAccuses() {
     let unsure = TryOutcome.unsure(
       .init(
         verdict: .unsure, heardPhone: nil, pattern: nil, confidence: nil, start: nil, end: nil,
         modelVersion: "cadence-phone-v3-positive-only-20261204"))
-    let banned = ["wrong", "didn’t sound", "sounded like", "mistake", "incorrect", "came out"]
+    let named = TryOutcome.tryAgain(
+      .init(
+        verdict: .substitution, heardPhone: "W", pattern: "gliding", confidence: 0.9, start: 0,
+        end: 0.1, modelVersion: "m"))
+    let banned = [
+      "wrong", "didn’t sound", "sounded like", "mistake", "incorrect", "came out", "more like",
+    ]
     for word in WordLibrary.entries {
-      for outcome in [unsure, .differentWord] {
+      for outcome in [unsure, .differentWord, named] {
         let spoken = FeedbackCopy(outcome: outcome, word: word).spoken.lowercased()
         for phrase in banned { #expect(!spoken.contains(phrase), "\(word.text): \(spoken)") }
       }
@@ -241,8 +249,8 @@ struct TryOutcomeTests {
 
   @Test func wordMismatchCopyDoesNotBlameTheChild() {
     let copy = FeedbackCopy(outcome: .differentWord, word: rabbit)
-    #expect(copy.headline == "I couldn’t match that to “rabbit.”")
-    #expect(copy.detail == "Listen first, then try again.")
+    #expect(copy.headline == "Hmm, I didn’t hear “rabbit”.")
+    #expect(copy.detail == "Tap Hear it, then try again.")
     #expect(copy.tip == nil)
   }
 
@@ -307,7 +315,7 @@ struct TryOutcomeTests {
     #expect(feedback.heardPhone == nil && feedback.pattern == nil)
     let copy = FeedbackCopy(outcome: outcome, word: rabbit)
     #expect(copy.headline == "Let’s try the R again.")
-    #expect(copy.detail == "Listen first, then have another go.")
+    #expect(copy.detail == "Tap Hear it, then have another go.")
     #expect(copy.tip == SoundGuides.guide(for: "r").howTo)
     #expect(!copy.spoken.contains("sounded like"))
     #expect(Spelling.namedRespelling(of: rabbit, verdict: .substitution, heardPhone: nil, pattern: nil) == nil)
@@ -339,9 +347,9 @@ struct TryOutcomeTests {
       verdict: .substitution, heardPhone: "F", pattern: "th_fronting", confidence: 0.8, start: 0,
       end: 0.1, modelVersion: "m")
     let copy = FeedbackCopy(outcome: .tryAgain(feedback), word: thumb)
-    #expect(copy.headline == "That sounded like “fumb.”")
-    #expect(copy.detail == "The TH came out as an F.")
+    #expect(copy.headline == "Let’s try the TH again.")
     #expect(copy.tip?.contains("tongue tip peek") == true)
+    #expect(!copy.spoken.contains("F."))
   }
 }
 
@@ -358,23 +366,21 @@ struct CheckCopyTests {
   }
 
   @Test func notClearYetLinesAreHonest() {
-    #expect(
-      CheckCopy.line(for: item("r", "rabbit", .couldNotTell))
-        == "We couldn’t hear a clear R in “rabbit” yet")
+    #expect(CheckCopy.line(for: item("r", "rabbit", .couldNotTell)) == "In “rabbit”")
     #expect(
       CheckCopy.line(for: item("l", "leaf", .couldNotTell, verdict: nil, unmatched: true))
-        == "We couldn’t make out “leaf” yet")
+        == "In “leaf”")
     #expect(CheckCopy.line(for: item("k", "key", .couldNotTell, verdict: nil)) == "Skipped “key”")
   }
 
-  @Test func errorVerdictLinesStillWork() {
+  /// Error verdicts still list the word, and never what it sounded like.
+  @Test func errorVerdictLinesNameOnlyTheWord() {
     #expect(
       CheckCopy.line(
         for: item("r", "rabbit", .workOn, verdict: .substitution, heard: "W", pattern: "gliding"))
-        == "“rabbit” sounded like “wabbit”")
+        == "In “rabbit”")
     #expect(
-      CheckCopy.line(for: item("th", "thumb", .workOn, verdict: .substitution))
-        == "Might need practice, in “thumb”")
+      CheckCopy.line(for: item("th", "thumb", .workOn, verdict: .substitution)) == "In “thumb”")
   }
 
   @Test func homeSummary() {

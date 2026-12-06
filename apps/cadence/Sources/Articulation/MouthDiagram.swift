@@ -24,16 +24,17 @@ struct MouthDiagram: View {
       let scale = min(size.width / 240, size.height / 200)
       context.translateBy(x: (size.width - 240 * scale) / 2, y: (size.height - 200 * scale) / 2)
       context.scaleBy(x: scale, y: scale)
-      draw(pose, in: &context)
+      // Thicker strokes when drawn small (a section icon), so lines stay visible.
+      draw(pose, in: &context, weight: max(1, 0.8 / (2 * scale)))
     }
     .aspectRatio(240 / 200, contentMode: .fit)
   }
 
-  private func draw(_ g: ArticulatorPose, in context: inout GraphicsContext) {
+  private func draw(_ g: ArticulatorPose, in context: inout GraphicsContext, weight w: CGFloat) {
     let ink = GraphicsContext.Shading.color(Theme.ink)
     let faint = GraphicsContext.Shading.color(Theme.faint)
-    let line = StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round)
-    let fine = StrokeStyle(lineWidth: 1.25, lineCap: .round, lineJoin: .round)
+    let line = StrokeStyle(lineWidth: 2 * w, lineCap: .round, lineJoin: .round)
+    let fine = StrokeStyle(lineWidth: 1.25 * w, lineCap: .round, lineJoin: .round)
     let j = g.jaw
     let clock = cycle ?? 0
 
@@ -50,7 +51,7 @@ struct MouthDiagram: View {
     nasal.move(to: CGPoint(x: 44, y: 62))
     nasal.addCurve(
       to: CGPoint(x: 200, y: 54), control1: CGPoint(x: 90, y: 50), control2: CGPoint(x: 160, y: 44))
-    context.stroke(nasal, with: faint, style: StrokeStyle(lineWidth: 1.25, lineCap: .round, dash: [2, 4]))
+    context.stroke(nasal, with: faint, style: StrokeStyle(lineWidth: 1.25 * w, lineCap: .round, dash: [2, 4]))
 
     // Roof of the mouth: ridge behind the teeth, hard palate, and the soft palate (velum),
     // which lifts against the back of the throat to close the nose, or hangs down to open it.
@@ -92,7 +93,7 @@ struct MouthDiagram: View {
     mass.addQuadCurve(to: t, control: CGPoint(x: t.x - 6, y: (t.y + 126 + j) / 2))
     mass.closeSubpath()
     context.fill(mass, with: .color(Theme.accentWash))
-    context.stroke(surface, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+    context.stroke(surface, with: .color(Theme.accent), style: StrokeStyle(lineWidth: 2.5 * w, lineCap: .round, lineJoin: .round))
     var underside = Path()
     underside.move(to: t)
     underside.addQuadCurve(to: CGPoint(x: 76, y: 126 + j), control: CGPoint(x: t.x - 6, y: (t.y + 126 + j) / 2))
@@ -161,7 +162,7 @@ struct MouthDiagram: View {
     // puff repeats, and the voice zigzag travels up the throat.
     let muted = GraphicsContext.Shading.color(Theme.muted)
     func air(flow: Double) -> StrokeStyle {
-      StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4], dashPhase: CGFloat(flow))
+      StrokeStyle(lineWidth: 1.5 * w, lineCap: .round, dash: [3, 4], dashPhase: CGFloat(flow))
     }
     if g.nasalAir > 0.01 {
       var marks = context
@@ -204,7 +205,7 @@ struct MouthDiagram: View {
         var stream = Path()
         stream.move(to: CGPoint(x: g.lipFront - 5, y: mouthY + dy * 0.3))
         stream.addLine(to: CGPoint(x: g.lipFront - 5 - reach, y: mouthY + dy * reach / 19))
-        marks.stroke(stream, with: muted, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, dash: [3, 4]))
+        marks.stroke(stream, with: muted, style: StrokeStyle(lineWidth: 1.5 * w, lineCap: .round, dash: [3, 4]))
       }
     }
     if g.voice > 0.01 {
@@ -224,7 +225,7 @@ struct MouthDiagram: View {
       marks.opacity = Double(min(1, g.voice))
       marks.stroke(
         buzz, with: .color(Theme.accent),
-        style: StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+        style: StrokeStyle(lineWidth: 1.75 * w, lineCap: .round, lineJoin: .round))
     }
   }
 }
@@ -254,7 +255,10 @@ struct HowItsMadeView: View {
           }
         }
         if !guide.tongue.isEmpty {
-          step("Tongue", guide.tongue) { symbol("mouth") }
+          step("Tongue", guide.tongue) {
+            // A tiny side view of this sound's tongue position.
+            MouthDiagram(placement: .forSound(soundID), progress: 1).padding(3)
+          }
         }
         if !guide.air.isEmpty {
           step("Voice", guide.air) { symbol(guide.voice == .on ? "waveform" : "wind") }
@@ -263,7 +267,7 @@ struct HowItsMadeView: View {
     }
   }
 
-  /// One placement part: a small picture, its name, and a few words.
+  /// One placement part: a small picture, then one line, "**Lips** open a little".
   private func step<Graphic: View>(
     _ title: String, _ value: String, @ViewBuilder graphic: () -> Graphic
   ) -> some View {
@@ -272,16 +276,26 @@ struct HowItsMadeView: View {
         .frame(width: 56, height: 36)
         .background(Theme.wash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityHidden(true)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title).font(.footnote).foregroundStyle(Theme.muted)
-        Text(value).font(.body).foregroundStyle(Theme.ink)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+      Text("\(Text(title).fontWeight(.semibold)) \(Self.continuation(of: value, after: title))")
+        .font(.body)
+        .foregroundStyle(Theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)
     }
     .padding(.vertical, 10)
     .ruled()
     .accessibilityElement(children: .combine)
+  }
+
+  /// The guide's value read on from the part name: "Open a little" → "open a little", and
+  /// "Voice off, soft air" after "Voice" → "off, soft air". Letter names (TH) stay capitals.
+  static func continuation(of value: String, after title: String) -> String {
+    var rest = Substring(value)
+    let prefix = title + " "
+    if rest.lowercased().hasPrefix(prefix.lowercased()) { rest = rest.dropFirst(prefix.count) }
+    guard let first = rest.first else { return String(rest) }
+    if let second = rest.dropFirst().first, second.isUppercase { return String(rest) }
+    return first.lowercased() + rest.dropFirst()
   }
 
   private func symbol(_ name: String) -> some View {
