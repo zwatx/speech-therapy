@@ -4,18 +4,23 @@ import SwiftUI
 struct PracticeWordText: View {
   let word: PracticeWord
   let highlight: Color
+  /// The color of the other letters.
+  let color: Color
   @ScaledMetric private var size: CGFloat
 
-  init(word: PracticeWord, highlight: Color = Theme.accent, size: CGFloat = 72) {
+  init(
+    word: PracticeWord, highlight: Color = Theme.accent, color: Color = Theme.ink, size: CGFloat = 72
+  ) {
     self.word = word
     self.highlight = highlight
+    self.color = color
     _size = ScaledMetric(wrappedValue: size, relativeTo: size > 30 ? .largeTitle : .title3)
   }
 
   var body: some View {
     Text(attributed)
       .font(.system(size: size, weight: .medium, design: .serif))
-      .foregroundStyle(Theme.ink)
+      .foregroundStyle(color)
       .lineLimit(1)
       .minimumScaleFactor(0.4)
       .accessibilityLabel(word.text)
@@ -101,26 +106,38 @@ struct ResultBanner: View {
   }
 }
 
-/// Segmented progress through a session: one segment per try.
+/// Segmented progress through a session: one segment per try. Practice colors each try by
+/// its outcome; the sound check only fills the words done, in ink.
 struct TryProgress: View {
-  let outcomes: [TryOutcome]
-  let goal: Int
+  private let fills: [Color]
+  private let label: String
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  init(outcomes: [TryOutcome], goal: Int) {
+    fills = (0..<goal).map { Self.color(outcomes.indices.contains($0) ? outcomes[$0] : nil) }
+    label = Self.accessibilityText(outcomes: outcomes, goal: goal)
+  }
+
+  init(done: Int, goal: Int, label: String) {
+    fills = (0..<goal).map { $0 < done ? Theme.ink : Theme.hairline }
+    self.label = label
+  }
 
   var body: some View {
     HStack(spacing: 4) {
-      ForEach(0..<goal, id: \.self) { index in
+      ForEach(Array(fills.enumerated()), id: \.offset) { _, fill in
         Capsule()
-          .fill(color(index < outcomes.count ? outcomes[index] : nil))
+          .fill(fill)
           .frame(width: 14, height: 6)
       }
     }
     .frame(height: 44)
-    .animation(.spring(duration: 0.3), value: outcomes.count)
+    .animation(reduceMotion ? nil : .spring(duration: 0.3), value: fills)
     .accessibilityElement()
-    .accessibilityLabel(accessibilityText)
+    .accessibilityLabel(label)
   }
 
-  private func color(_ outcome: TryOutcome?) -> Color {
+  private static func color(_ outcome: TryOutcome?) -> Color {
     switch outcome {
     case .clear?: Theme.clear
     case .tryAgain?: Theme.again
@@ -130,7 +147,7 @@ struct TryProgress: View {
     }
   }
 
-  private var accessibilityText: String {
+  private static func accessibilityText(outcomes: [TryOutcome], goal: Int) -> String {
     let tally = outcomes.reduce(into: PracticeSession.Tally()) { tally, outcome in
       switch outcome {
       case .clear: tally.clear += 1

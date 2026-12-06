@@ -6,6 +6,10 @@ import OSLog
 @Observable
 final class AppStore {
   private(set) var data: AppData
+  /// The latest save failed (usually a full iPhone). Practice screens show a small notice.
+  private(set) var saveFailed = false
+  /// Saved practice couldn't be read at launch and was set aside; shown once.
+  private(set) var foundUnreadableData = false
   private let fileURL: URL?
   private let dataDirectory: URL?
   private let log = Logger(subsystem: "com.cadence.speechtherapy.app", category: "store")
@@ -35,7 +39,14 @@ final class AppStore {
         let backup = fileURL.appendingPathExtension("unreadable")
         try? FileManager.default.removeItem(at: backup)
         try? FileManager.default.moveItem(at: fileURL, to: backup)
+        // A child's practice history never goes to iCloud or computer backups.
+        if dataDirectory != nil, FileManager.default.fileExists(atPath: backup.path()) {
+          do { try Self.excludeFromBackup(backup) } catch {
+            log.error("Could not protect unreadable practice data: \(error.localizedDescription)")
+          }
+        }
         data = AppData()
+        foundUnreadableData = true
       }
     } else {
       data = AppData()
@@ -79,7 +90,10 @@ final class AppStore {
 
   func removeFocus(_ soundID: String) { update { $0.focusSounds.removeAll { $0 == soundID } } }
 
-  func eraseEverything(recordings: URL = RecordingFiles.directory) throws {
+  /// Removes saved practice, any recordings, and the feedback-service address.
+  func eraseEverything(
+    recordings: URL = RecordingFiles.directory, defaults: UserDefaults = .standard
+  ) throws {
     try RecordingFiles.removeIfPresent(recordings)
     if let dataDirectory {
       try RecordingFiles.removeIfPresent(dataDirectory)
@@ -87,8 +101,14 @@ final class AppStore {
       try RecordingFiles.removeIfPresent(fileURL.appendingPathExtension("unreadable"))
       try RecordingFiles.removeIfPresent(fileURL)
     }
+    AnalysisEndpoint.setBaseURL(nil, in: defaults)
     data = AppData()
+    saveFailed = false
+    foundUnreadableData = false
   }
+
+  /// The one-time notice about unreadable saved practice has been seen.
+  func acknowledgeUnreadableData() { foundUnreadableData = false }
 
   private static func excludeFromBackup(_ url: URL) throws {
     var target = url
@@ -112,7 +132,9 @@ final class AppStore {
       }
       try encoder.encode(data).write(to: fileURL, options: [.atomic, .completeFileProtection])
       if dataDirectory != nil { try Self.excludeFromBackup(fileURL) }
+      saveFailed = false
     } catch {
+      saveFailed = true
       log.error("Could not save practice data: \(error.localizedDescription, privacy: .public)")
     }
   }

@@ -24,6 +24,7 @@ final class LiveServiceTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = [
       "-CadenceFixtureAudio", fixture, "-CadencePracticeWord", "bread", "-cadence.holdToTalk", "NO",
+      "-cadence-skip-gate",
     ]
     if let url = environment["CADENCE_SERVICE_URL"] {
       app.launchArguments += ["-cadence-service-url", url]

@@ -35,6 +35,8 @@ final class TryController {
   private let faceTracker: FaceTracker
   let acousticGuide: (any AcousticGuide)?
   private var meterTask: Task<Void, Never>?
+  /// The request to the service for the current try, so a cancel also stops it.
+  private var analysisTask: Task<AnalysisResponse, any Error>?
   /// Identifies the current try, so an answer that arrives after a cancel is dropped.
   private var tryID = UUID()
 
@@ -104,16 +106,20 @@ final class TryController {
     let outcome: TryOutcome
     var serviceError = false
     var modelVersion: String?
+    let request = AnalysisRequest(word: word, age: age)
+    let task = Task { try await service.analyze(request, audio: recording.url) }
+    analysisTask = task
     do {
-      let response = try await service.analyze(
-        AnalysisRequest(word: word, age: age), audio: recording.url)
+      let response = try await task.value
       outcome = TryOutcome(response: response, word: word)
       modelVersion = response.modelVersion
     } catch {
       outcome = .noFeedback
       serviceError = true
     }
+    // Cancelled or backgrounded while the service was listening: no answer, and no try used.
     guard tryID == id, phase == .listening else { return nil }
+    analysisTask = nil
     // Compare lips only for real verdicts with timing; the frames are dropped afterwards.
     var lips: LipResult?
     // Lips are shown only beside a real verdict, never next to "hard to tell", and only when
@@ -130,10 +136,13 @@ final class TryController {
       outcome: outcome, lips: lips, serviceError: serviceError, modelVersion: modelVersion)
   }
 
-  /// Stops any recording and forgets any answer still on its way.
+  /// Stops any recording and forgets any answer still on its way. A try cancelled here never
+  /// counts.
   func cancel() {
     tryID = UUID()
     awaitingPermission = false
+    analysisTask?.cancel()
+    analysisTask = nil
     if phase == .recording {
       stopMeter()
       recorder.cancel()

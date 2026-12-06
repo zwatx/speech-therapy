@@ -36,7 +36,7 @@ struct SoundDetailView: View {
         Button {
           if isFocus { app.store.removeFocus(soundID) } else { app.store.addFocus(soundID) }
         } label: {
-          Image(systemName: isFocus ? "star.fill" : "star")
+          Image(systemName: isFocus ? "pin.fill" : "pin")
         }
         .accessibilityLabel(isFocus ? "Remove from your sounds" : "Add to your sounds")
         .sensoryFeedback(.selection, trigger: isFocus)
@@ -46,7 +46,7 @@ struct SoundDetailView: View {
       Button {
         app.cover = .practice(soundID: soundID)
       } label: {
-        Label("Practice \(sound?.name ?? "")", systemImage: "play.fill")
+        Text("Practice \(sound?.name ?? "")")
       }
       .buttonStyle(.primary)
       .padding(.horizontal, Theme.gutter)
@@ -59,19 +59,13 @@ struct SoundDetailView: View {
   @ViewBuilder
   private var hero: some View {
     if let sound {
-      HStack(spacing: 18) {
-        SoundBubble(sound: sound, size: 92, filled: true)
-        VStack(alignment: .leading, spacing: 4) {
-          Text("as in")
-            .font(.subheadline)
-            .foregroundStyle(Theme.muted)
-          Text(sound.example)
-            .font(.serif(.largeTitle))
-        }
-        Spacer(minLength: 0)
-      }
-      .padding(.top, 8)
-      .accessibilityElement(children: .combine)
+      // One line: "R, as in rabbit", with the sound's letters in the accent color.
+      Text("\(Text("\(sound.name),").foregroundStyle(Theme.accent)) as in \(sound.example)")
+        .font(.serif(.largeTitle))
+        .foregroundStyle(Theme.ink)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
+        .accessibilityLabel("\(sound.name), as in \(sound.example)")
     }
   }
 
@@ -82,11 +76,9 @@ struct SoundDetailView: View {
       HStack(spacing: 16) {
         LipsView(live: LipShape.target(for: soundID))
           .frame(width: 110, height: 64)
-        VStack(alignment: .leading, spacing: 2) {
-          Text("From the front").font(.subheadline).foregroundStyle(Theme.muted)
-          Text(MouthTargets.target(for: soundID)?.look ?? "Lips relaxed")
-            .font(.serif(.headline))
-        }
+          .accessibilityHidden(true)
+        Text(MouthTargets.target(for: soundID)?.look ?? "Lips relaxed")
+          .font(.serif(.headline))
       }
       .accessibilityElement(children: .combine)
       Text(SoundGuides.guide(for: soundID).howTo)
@@ -105,11 +97,23 @@ struct SoundDetailView: View {
       if p.totalTries == 0 {
         Label("Practice to see progress here.", systemImage: "chart.bar")
           .foregroundStyle(Theme.muted)
+      } else if p.clear == 0, p.heard > 0 {
+        // Nothing clear yet: no ring (an empty track reads as zero), just the tries so far.
+        VStack(alignment: .leading, spacing: 10) {
+          Text(p.totalTries == 1 ? "1 try so far" : "\(p.totalTries) tries so far")
+            .font(.serif(.title2))
+          VerdictDots(verdicts: p.recent)
+          Text("Clear tries will light up here.")
+            .font(.subheadline)
+            .foregroundStyle(Theme.muted)
+        }
+        .accessibilityElement(children: .combine)
       } else if let rate = p.clearRate {
         HStack(spacing: 18) {
           ZStack {
             ProgressRing(value: rate, lineWidth: 10)
-            Text(rate.formatted(.percent.precision(.fractionLength(0))))
+            // A percentage only means something after a few tries; before that, the count.
+            Text(p.heard >= 5 ? rate.formatted(.percent.precision(.fractionLength(0))) : "\(p.clear)")
               .font(.serif(.headline))
           }
           .frame(width: 84, height: 84)
@@ -174,18 +178,24 @@ struct SessionChart: View {
   }
 }
 
+/// One recent try. Only clear tries are marked; the rest are listed quietly, never as
+/// misses, and no try names what was heard.
 struct AttemptRow: View {
   let attempt: Attempt
 
+  private var isClear: Bool { attempt.verdict == .correct }
+
   var body: some View {
     HStack(spacing: 12) {
-      Image(systemName: symbol)
+      Image(systemName: "checkmark.circle.fill")
         .font(.title3)
-        .foregroundStyle(color)
+        .foregroundStyle(Theme.clear)
         .frame(width: 28)
+        .opacity(isClear ? 1 : 0)
         .accessibilityHidden(true)
       Text(attempt.word)
         .font(.serif(.title3))
+        .foregroundStyle(isClear ? Theme.ink : Theme.muted)
       Spacer(minLength: 8)
       Text(description)
         .font(.subheadline)
@@ -197,35 +207,10 @@ struct AttemptRow: View {
   }
 
   private var description: String {
-    guard let verdict = attempt.verdict else { return "No feedback" }
-    switch verdict {
-    case .correct: return "Clear"
-    case .unsure: return "Not clear yet"
-    case .substitution, .distortion, .omission:
-      if attempt.verdict == .substitution, attempt.pattern != nil,
-        let heard = attempt.heardPhone.flatMap(Sounds.sound(phone:)),
-        heard.phone != attempt.targetPhone
-      {
-        return "Sounded like \(heard.name)"
-      }
-      return "Try again"
-    }
-  }
-
-  private var symbol: String {
     switch attempt.verdict {
-    case .correct?: "checkmark.circle.fill"
-    case .substitution?, .distortion?, .omission?: "arrow.counterclockwise.circle.fill"
-    case .unsure?: "circle.dashed"
-    case nil: "minus.circle"
-    }
-  }
-
-  private var color: Color {
-    switch attempt.verdict {
-    case .correct?: Theme.clear
-    case .substitution?, .distortion?, .omission?: Theme.again
-    default: Theme.muted
+    case .correct?: "Clear"
+    case nil: "No feedback"
+    default: ""
     }
   }
 }

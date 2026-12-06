@@ -16,7 +16,7 @@ final class ScreenshotTests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = [
       "-cadence-ui-test", "-cadence-\(appearance)", "-cadence.holdToTalk", "YES",
-      "-cadence-simulated-face",
+      "-cadence-simulated-face", "-cadence-skip-gate",
     ]
     app.launch()
 
@@ -38,9 +38,7 @@ final class ScreenshotTests: XCTestCase {
     shot(app, "04-ready", appearance)
     app.buttons["setup.start"].tap()
 
-    XCTAssertTrue(app.buttons["check.begin"].waitForExistence(timeout: 5))
-    shot(app, "05-check-intro", appearance)
-    app.buttons["check.begin"].tap()
+    // The ready page was the check's intro, so it opens on the first word.
     let record = app.buttons["record"]
     XCTAssertTrue(record.waitForExistence(timeout: 5))
     shot(app, "06-check-word", appearance)
@@ -80,7 +78,7 @@ final class ScreenshotTests: XCTestCase {
     app.buttons["how"].tap()
     sleep(2)
     shot(app, "15-practice-how", appearance)
-    app.buttons["Done"].tap()
+    app.navigationBars.buttons["Close"].tap()
 
     // Finish the session.
     var steps = 0
@@ -101,6 +99,12 @@ final class ScreenshotTests: XCTestCase {
     shot(app, "17-today", appearance)
     app.swipeUp()
     shot(app, "18-today-scrolled", appearance)
+    // Checking again from Today keeps the intro.
+    app.buttons["home.recheck"].tap()
+    XCTAssertTrue(app.buttons["check.begin"].waitForExistence(timeout: 5))
+    shot(app, "05-check-intro", appearance)
+    app.buttons["close"].tap()
+    XCTAssertTrue(app.buttons["home.recheck"].waitForExistence(timeout: 5))
     app.swipeDown()
 
     app.tabBars.buttons["Sounds"].tap()
@@ -125,9 +129,55 @@ final class ScreenshotTests: XCTestCase {
     app.tabBars.buttons["Settings"].tap()
     sleep(1)
     shot(app, "24-settings", appearance)
+    app.buttons["settings.service"].tap()
+    XCTAssertTrue(app.textFields["service.address"].waitForExistence(timeout: 5))
+    sleep(1)
+    shot(app, "24b-feedback-service", appearance)
+    app.navigationBars.buttons.firstMatch.tap()
+    app.swipeUp()
+    sleep(1)
+    shot(app, "24c-settings-scrolled", appearance)
+    app.buttons["About Cadence"].tap()
+    sleep(1)
+    shot(app, "24d-about", appearance)
+    app.navigationBars.buttons.firstMatch.tap()
+    app.swipeDown()
     app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Voice")).firstMatch.tap()
     sleep(1)
     shot(app, "25-voice", appearance)
+  }
+
+  /// First run and the grown-up gate at the largest accessibility text size (AX5): every page
+  /// must scroll rather than clip.
+  @MainActor func testLargestTextSize() throws {
+    let app = XCUIApplication()
+    app.launchArguments = [
+      "-cadence-ui-test", "-cadence-light",
+      "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+    ]
+    app.launch()
+    XCTAssertTrue(app.buttons["setup.getStarted"].waitForExistence(timeout: 10))
+    shot(app, "ax5-01-welcome", "light")
+    app.buttons["setup.getStarted"].tap()
+    let name = app.textFields["setup.name"]
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    name.tap()
+    name.typeText("Maya")
+    shot(app, "ax5-02-name", "light")
+    name.typeText("\n")
+    XCTAssertTrue(app.buttons["age.8"].waitForExistence(timeout: 5))
+    shot(app, "ax5-03-age", "light")
+    app.buttons["setup.next"].tap()
+    XCTAssertTrue(app.buttons["setup.skip"].waitForExistence(timeout: 5))
+    sleep(1)
+    shot(app, "ax5-04-ready", "light")
+    app.buttons["setup.skip"].tap()
+    app.tabBars.buttons["Settings"].tap()
+    XCTAssertTrue(app.buttons["gate.hold"].waitForExistence(timeout: 5))
+    shot(app, "ax5-05-gate", "light")
+    app.buttons["gate.hold"].press(forDuration: 2.6)
+    XCTAssertTrue(app.buttons["settings.profile"].waitForExistence(timeout: 5))
+    shot(app, "ax5-06-settings", "light")
   }
 
   /// Recording with the mirror on, the tallest practice layout: the live waveform and then
@@ -137,6 +187,7 @@ final class ScreenshotTests: XCTestCase {
     app.launchArguments = [
       "-cadence-ui-test", "-cadence-light", "-cadence.holdToTalk", "NO",
       "-cadence-simulated-face", "-CadencePracticeSound", "r", "-CadencePracticeWord", "robe",
+      "-cadence-skip-gate",
     ]
     app.launch()
 

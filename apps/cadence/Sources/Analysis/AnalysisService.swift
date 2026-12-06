@@ -17,8 +17,8 @@ nonisolated enum AnalysisError: Error, Equatable, Sendable {
   case badResponse
 }
 
-/// Where the loopback service lives. Stored in UserDefaults so the hidden developer screen
-/// can point the app at a Mac on the local network.
+/// Where the feedback service lives. Stored in UserDefaults so Settings › Feedback service can
+/// point the app at a Mac on the home network.
 nonisolated enum AnalysisEndpoint {
   static let defaultBaseURL = URL(string: "http://127.0.0.1:8765")!
   private static let key = "analysis.baseURL"
@@ -64,7 +64,8 @@ nonisolated enum AnalysisEndpoint {
 nonisolated struct HTTPAnalysisService: AnalysisService {
   let baseURL: URL
   var session: URLSession = .shared
-  var timeout: TimeInterval = 15
+  /// Long enough for a busy Mac; short enough that a child isn't left waiting.
+  var timeout: TimeInterval = 8
 
   func health() async throws -> ServiceHealth {
     var request = URLRequest(url: baseURL.appending(path: "v1/health"))
