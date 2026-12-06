@@ -1,8 +1,8 @@
 import XCTest
 
 extension XCUIApplication {
-  /// Walks the first-run pages: welcome, name (optional), age, then the sound check or the
-  /// Sounds tab.
+  /// Walks the first-run pages: welcome, name (optional), age, then the sound check (whose
+  /// intro is the last setup page, so it opens on the first word) or the Sounds tab.
   @MainActor
   func completeOnboarding(name: String?, age: Int, startCheck: Bool) {
     let getStarted = buttons["setup.getStarted"]

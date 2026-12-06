@@ -19,13 +19,12 @@ final class LivePathTests: XCTestCase {
     // swallow a held press.
     app.launchArguments = [
       "-cadence-memory-store", "-cadence-service-url", "http://127.0.0.1:9", "-cadence-\(appearance)",
-      "-cadence.holdToTalk", "NO",
+      "-cadence.holdToTalk", "NO", "-cadence-skip-gate",
     ]
     app.launch()
 
+    // From setup the check starts straight away (the ready page was its intro).
     app.completeOnboarding(name: nil, age: 7, startCheck: true)
-    XCTAssertTrue(app.buttons["check.begin"].waitForExistence(timeout: 5))
-    app.buttons["check.begin"].tap()
 
     // The check needs the service, so it says so instead of running.
     XCTAssertTrue(app.staticTexts["Cadence can’t listen right now"].waitForExistence(timeout: 10))

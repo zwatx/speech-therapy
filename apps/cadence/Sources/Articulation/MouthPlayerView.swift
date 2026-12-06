@@ -149,7 +149,8 @@ struct MouthPlayerView: View {
   @ViewBuilder
   private func letters(_ articulation: WordArticulation, active: Int?) -> some View {
     if let segments = articulation.letters {
-      HStack(alignment: .firstTextBaseline, spacing: 4) {
+      // Tight, so the segments still read as one word.
+      HStack(alignment: .firstTextBaseline, spacing: 2) {
         ForEach(Array(Self.groups(segments).enumerated()), id: \.offset) { _, group in
           letterGroup(group, articulation, active: active)
         }
@@ -190,8 +191,7 @@ struct MouthPlayerView: View {
         .font(.serif(text.count > 8 ? .title2 : .title))
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, 3)
-        .frame(minWidth: 26, minHeight: 44)
+        .frame(minHeight: 44)
         .overlay(alignment: .bottom) {
           Capsule()
             .fill(isTarget ? Theme.accent : Theme.ink)

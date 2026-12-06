@@ -17,7 +17,8 @@ enum ServiceStatus: Equatable {
 @Observable
 final class AppModel {
   enum Cover: Identifiable, Equatable {
-    case soundCheck
+    /// From first-run setup, whose last page already explains the check, the intro is skipped.
+    case soundCheck(skipIntro: Bool)
     case practice(soundID: String)
     case calibration
 
@@ -38,9 +39,13 @@ final class AppModel {
   var cover: Cover?
   /// The selected tab in the main app.
   var tab: AppTab = .today
-  /// Debug end-to-end tests: start practice with this word, and expose the raw verdict.
-  var debugFirstWord: String?
-  var showsDebugVerdict = false
+  /// The press-and-hold gate in front of Settings and other grown-up actions.
+  var grownUp = GrownUpLock()
+  #if DEBUG
+    /// Debug end-to-end tests: start practice with this word, and expose the raw verdict.
+    var debugFirstWord: String?
+    var showsDebugVerdict = false
+  #endif
 
   private let makeRecorder: () -> any Recorder
   private let usesConfigurableEndpoint: Bool
@@ -63,6 +68,15 @@ final class AppModel {
 
   /// Builds the app for a normal launch, or for the UI smoke test in Debug builds.
   static func launch(arguments: [String] = ProcessInfo.processInfo.arguments) -> AppModel {
+    let model = build(arguments: arguments)
+    #if DEBUG
+      // UI tests walk Settings and erase without the grown-up gate.
+      model.grownUp.bypassed = arguments.contains("-cadence-skip-gate")
+    #endif
+    return model
+  }
+
+  private static func build(arguments: [String]) -> AppModel {
     #if DEBUG
       func value(after flag: String) -> String? {
         arguments.firstIndex(of: flag).flatMap {
@@ -143,10 +157,22 @@ final class AppModel {
     }
   }
 
-  /// Points the app at another feedback service (developer settings).
+  /// Points the app at another feedback service (Settings › Feedback service). nil goes back
+  /// to this iPhone.
   func setServiceBaseURL(_ url: URL?) {
     guard usesConfigurableEndpoint else { return }
     AnalysisEndpoint.setBaseURL(url)
+    reconnectService()
+  }
+
+  /// Removes the profile, history, calibration, recordings and the feedback-service address.
+  func eraseEverything() throws {
+    try store.eraseEverything()
+    reconnectService()
+  }
+
+  private func reconnectService() {
+    guard usesConfigurableEndpoint else { return }
     service = HTTPAnalysisService(baseURL: AnalysisEndpoint.baseURL())
     Task { await refreshServiceStatus() }
   }

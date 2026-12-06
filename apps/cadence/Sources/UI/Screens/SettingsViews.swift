@@ -1,7 +1,8 @@
 import AVFoundation
 import SwiftUI
 
-/// Settings, in the app's own style: who's practicing, then plain ruled sections.
+/// Settings, in the app's own style: who's practicing, then plain ruled sections. Behind the
+/// grown-up gate until the app goes to the background.
 struct SettingsView: View {
   @Environment(AppModel.self) private var app
   @AppStorage(Preferences.holdToTalkKey) private var holdToTalk = true
@@ -11,9 +12,18 @@ struct SettingsView: View {
   @State private var editingProfile = false
   @State private var confirmErase = false
   @State private var eraseFailed = false
-  @State private var showingDeveloper = false
+  @State private var gatingErase = false
 
   var body: some View {
+    if app.grownUp.settingsOpen {
+      settings
+    } else {
+      GrownUpGate(message: "Settings are for a parent or carer.") { app.grownUp.unlockSettings() }
+        .background(AmbientBackground())
+    }
+  }
+
+  private var settings: some View {
     NavigationStack {
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
@@ -31,7 +41,7 @@ struct SettingsView: View {
             Hairline()
             Toggle(isOn: $speakResults) {
               VStack(alignment: .leading, spacing: 2) {
-                Text("Say results out loud")
+                Text("Read results aloud")
                 Text("For children still learning to read")
                   .font(.footnote)
                   .foregroundStyle(Theme.muted)
@@ -41,7 +51,7 @@ struct SettingsView: View {
             .padding(.vertical, 12)
           }
 
-          section("Example voice") {
+          section("Word voice") {
             NavigationLink {
               VoicePickerView()
             } label: {
@@ -82,10 +92,31 @@ struct SettingsView: View {
           }
 
           section("Feedback") {
-            row("Listening service") {
-              Circle().fill(statusColor).frame(width: 8, height: 8)
-              Text(statusText).foregroundStyle(Theme.muted)
+            NavigationLink {
+              FeedbackServiceView()
+            } label: {
+              HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                  Text("Feedback service")
+                  Text(FeedbackServiceView.place(of: app.serviceBaseURL))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.muted)
+                }
+                Spacer(minLength: 12)
+                FeedbackServiceStatus(status: app.serviceStatus)
+                chevron
+              }
+              .padding(.vertical, 8)
+              .frame(minHeight: 48)
+              .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.service")
+            Text(FeedbackServiceView.disclosure)
+              .font(.footnote)
+              .foregroundStyle(Theme.muted)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.bottom, 10)
           }
 
           section("About") {
@@ -104,21 +135,19 @@ struct SettingsView: View {
             .buttonStyle(.plain)
             Hairline()
             Button {
-              confirmErase = true
+              gatingErase = true
             } label: {
               row("Erase all practice data", color: Theme.accent) { EmptyView() }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("settings.erase")
           }
 
           Text(versionText)
             .font(.footnote)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, minHeight: 44)
-            .contentShape(Rectangle())
-            .onLongPressGesture(minimumDuration: 1.5) { showingDeveloper = true }
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(named: "Developer settings") { showingDeveloper = true }
+            .accessibilityIdentifier("settings.version")
             .padding(.top, 28)
         }
         .foregroundStyle(Theme.ink)
@@ -129,20 +158,24 @@ struct SettingsView: View {
       .background(AmbientBackground())
       .scrollEdgeEffectStyle(.soft, for: .top)
       .navigationTitle("Settings")
-      .navigationDestination(isPresented: $showingDeveloper) { DeveloperSettingsView() }
       .sheet(isPresented: $editingProfile) { ProfileEditor() }
+      .grownUpGate(
+        isPresented: $gatingErase, message: "Erasing removes everything Cadence saved.",
+        perform: { confirmErase = true })
       .confirmationDialog(
         "Erase all practice data?", isPresented: $confirmErase, titleVisibility: .visible
       ) {
         Button("Erase everything", role: .destructive) {
           do {
-            try app.store.eraseEverything()
+            try app.eraseEverything()
           } catch {
             eraseFailed = true
           }
         }
       } message: {
-        Text("This removes the profile, sound checks and every saved try from this iPhone.")
+        Text(
+          "This removes the profile, sound checks, every saved try and the feedback service address from this iPhone."
+        )
       }
       .alert("Couldn’t erase all practice data. Please try again.", isPresented: $eraseFailed) {}
     }
@@ -230,26 +263,12 @@ struct SettingsView: View {
       })
   }
 
-  private var statusText: String {
-    switch app.serviceStatus {
-    case .checking: "Checking…"
-    case .available: "On"
-    case .unavailable: "Off"
-    }
-  }
-
-  private var statusColor: Color {
-    switch app.serviceStatus {
-    case .checking: Theme.faint
-    case .available: Theme.clear
-    case .unavailable: Theme.again
-    }
-  }
-
+  /// From the built Info.plist (MARKETING_VERSION and CURRENT_PROJECT_VERSION).
   private var versionText: String {
     let info = Bundle.main.infoDictionary
-    let version = info?["CFBundleShortVersionString"] as? String ?? "1.0"
-    return "Cadence \(version)"
+    let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+    let build = info?["CFBundleVersion"] as? String ?? "?"
+    return "Cadence \(version) (\(build))"
   }
 }
 
@@ -259,18 +278,20 @@ struct ProfileEditor: View {
   @Environment(\.dismiss) private var dismiss
   @State private var name = ""
   @State private var age = 8
+  @ScaledMetric(relativeTo: .title) private var nameSize: CGFloat = 28
 
   var body: some View {
     NavigationStack {
       VStack(spacing: 28) {
         TextField("First name", text: $name)
-          .font(.system(size: 28, design: .serif))
+          .font(.system(size: nameSize, design: .serif))
           .multilineTextAlignment(.center)
           .textContentType(.givenName)
           .textInputAutocapitalization(.words)
           .autocorrectionDisabled()
           .padding(.horizontal, 24)
-          .frame(height: 64)
+          .padding(.vertical, 8)
+          .frame(minHeight: 64)
           .background(Capsule().fill(Theme.wash))
           .padding(.horizontal, Theme.gutter)
           .accessibilityIdentifier("settings.name")
@@ -383,9 +404,18 @@ struct AboutView: View {
         Label("Only says “clear” when it’s sure", systemImage: "checkmark.seal")
       }
       Section("Privacy") {
+        Label(
+          "Each recording and your child’s age go to the feedback service on your home network",
+          systemImage: "wifi")
+        Label(
+          "The microphone is on while a practice screen is open. Only the moment you hold the button (and a quarter second before) is saved and sent",
+          systemImage: "mic")
+        Label("Recordings are deleted from this iPhone after practice", systemImage: "trash")
         Label("Practice history stays on this iPhone", systemImage: "lock.iphone")
-        Label("Recordings go only to your feedback service and are deleted from this iPhone after each session", systemImage: "trash.slash")
-        Label("Camera images are never saved", systemImage: "camera.metering.none")
+        Label(
+          "Mouth-shape measurements from mirror setup are saved on this iPhone",
+          systemImage: "face.smiling")
+        Label("Camera images are never saved or sent", systemImage: "camera.metering.none")
       }
       Section {
         Text("If you’re worried about your child’s speech, talk with a speech-language pathologist.")
@@ -400,6 +430,13 @@ struct AboutView: View {
 }
 
 struct LicensesView: View {
+  /// The Apache License 2.0 text, bundled as Resources/KOKORO-LICENSE.txt.
+  static var kokoroLicense: String {
+    Bundle.main.url(forResource: "KOKORO-LICENSE", withExtension: "txt")
+      .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+      ?? "Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0"
+  }
+
   var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
@@ -412,6 +449,10 @@ struct LicensesView: View {
         Text(
           "Practice words are spoken with Kokoro-82M (hexgrad, Apache License 2.0), rendered ahead of time from each word's dictionary pronunciation."
         )
+        Text(Self.kokoroLicense)
+          .font(.footnote.monospaced())
+          .foregroundStyle(Theme.muted)
+          .accessibilityIdentifier("licenses.kokoro")
       }
       .padding(Theme.gutter)
     }
@@ -421,8 +462,12 @@ struct LicensesView: View {
   }
 }
 
-/// Hidden: where the feedback service lives. Reached by long-pressing the version line.
-struct DeveloperSettingsView: View {
+/// Where the feedback service lives: a computer on the home network that listens to each
+/// recording. Reached from Settings, which is already behind the grown-up gate.
+struct FeedbackServiceView: View {
+  static let disclosure =
+    "Recordings of each practice word, plus your child’s age, are sent to this address on your home network. Use a computer you trust."
+
   @Environment(AppModel.self) private var app
   @State private var address = ""
   @State private var invalid = false
@@ -430,43 +475,100 @@ struct DeveloperSettingsView: View {
   var body: some View {
     Form {
       Section {
-        TextField("http://127.0.0.1:8765", text: $address)
+        TextField("192.168.1.20:8765", text: $address)
           .keyboardType(.URL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
-          .accessibilityIdentifier("developer.address")
-        Button("Save and check") {
-          guard let url = AnalysisEndpoint.parse(address) else {
-            invalid = true
-            return
-          }
+          .submitLabel(.done)
+          .onSubmit(save)
+          .accessibilityLabel("Address")
+          .accessibilityIdentifier("service.address")
+        Button("Save and check", action: save)
+          .accessibilityIdentifier("service.save")
+        Button("Use this iPhone") {
           invalid = false
-          app.setServiceBaseURL(url)
-        }
-        Button("Use the default") {
-          address = AnalysisEndpoint.defaultBaseURL.absoluteString
           app.setServiceBaseURL(nil)
+          address = Self.editable(app.serviceBaseURL)
         }
+        .accessibilityIdentifier("service.local")
       } header: {
-        Text("Feedback service")
+        Text("Address")
       } footer: {
         if invalid {
-          Text("Use an address on this iPhone or your local network, like 192.168.1.20:8765.")
+          Text("Use an address on your home network, like 192.168.1.20:8765.")
             .foregroundStyle(Theme.again)
+        } else {
+          Text(Self.disclosure)
         }
       }
       Section("Status") {
-        switch app.serviceStatus {
-        case .checking: Text("Checking…")
-        case .available(let version): Text("Answering · model \(version ?? "unknown")")
-        case .unavailable: Text("Not answering")
+        HStack {
+          Text(Self.place(of: app.serviceBaseURL))
+          Spacer()
+          FeedbackServiceStatus(status: app.serviceStatus)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("service.status")
+        #if DEBUG
+          if case .available(let version) = app.serviceStatus {
+            Text("Model \(version ?? "unknown")").foregroundStyle(Theme.muted)
+          }
+        #endif
         Button("Check again") { Task { await app.refreshServiceStatus() } }
       }
     }
     .scrollContentBackground(.hidden)
     .background(Theme.paper)
-    .navigationTitle("Developer")
-    .onAppear { address = app.serviceBaseURL.absoluteString }
+    .navigationTitle("Feedback service")
+    .navigationBarTitleDisplayMode(.inline)
+    .onAppear { address = Self.editable(app.serviceBaseURL) }
+  }
+
+  private func save() {
+    guard let url = AnalysisEndpoint.parse(address) else {
+      invalid = true
+      return
+    }
+    invalid = false
+    app.setServiceBaseURL(url)
+    address = Self.editable(app.serviceBaseURL)
+  }
+
+  /// "This iPhone" for the default, otherwise the host and port.
+  static func place(of url: URL) -> String {
+    url == AnalysisEndpoint.defaultBaseURL ? "This iPhone" : editable(url)
+  }
+
+  private static func editable(_ url: URL) -> String {
+    let text = url.absoluteString
+    return text.hasPrefix("http://") ? String(text.dropFirst("http://".count)) : text
+  }
+}
+
+/// A dot and a word: whether the feedback service is answering.
+struct FeedbackServiceStatus: View {
+  let status: ServiceStatus
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true)
+      Text(text).foregroundStyle(Theme.muted)
+    }
+  }
+
+  private var text: String {
+    switch status {
+    case .checking: "Checking…"
+    case .available: "Answering"
+    case .unavailable: "Not answering"
+    }
+  }
+
+  private var color: Color {
+    switch status {
+    case .checking: Theme.faint
+    case .available: Theme.clear
+    case .unavailable: Theme.again
+    }
   }
 }

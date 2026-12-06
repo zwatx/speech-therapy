@@ -29,9 +29,10 @@ struct TodayView: View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 18) {
+          if app.store.saveFailed { SaveFailedNotice() }
           if app.serviceStatus == .unavailable { ServiceOffBanner() }
           upNext
-          WeekCard(attempts: data.attempts)
+          if !data.attempts.isEmpty { WeekCard(attempts: data.attempts) }
           if !data.focusSounds.isEmpty { yourSounds }
           soundCheck
         }
@@ -55,10 +56,13 @@ struct TodayView: View {
       VStack(spacing: 18) {
         HStack(spacing: 18) {
           ZStack {
-            ProgressRing(value: progress.recentClearRate ?? 0, lineWidth: 6)
-              .frame(width: 104, height: 104)
+            // A ring only once something was clear: an empty track reads as zero.
+            if progress.recentClear > 0, let rate = progress.recentClearRate {
+              ProgressRing(value: rate, lineWidth: 6)
+            }
             SoundBubble(sound: sound, size: 84, filled: true)
           }
+          .frame(width: 104, height: 104)
           VStack(alignment: .leading, spacing: 6) {
             Text("\(sound.name) sound")
               .font(.serif(.title))
@@ -71,7 +75,7 @@ struct TodayView: View {
         Button {
           app.cover = .practice(soundID: id)
         } label: {
-          Label("Start practice", systemImage: "play.fill")
+          Text("Start practice")
         }
         .buttonStyle(.primary)
         .accessibilityIdentifier("home.practice")
@@ -84,7 +88,7 @@ struct TodayView: View {
           .font(.serif(.title2))
           .multilineTextAlignment(.center)
         Button(data.checks.isEmpty ? "Start sound check" : "Choose a sound") {
-          if data.checks.isEmpty { app.cover = .soundCheck } else { app.tab = .sounds }
+          if data.checks.isEmpty { app.cover = .soundCheck(skipIntro: false) } else { app.tab = .sounds }
         }
         .buttonStyle(.primary)
         .accessibilityIdentifier("home.start")
@@ -136,7 +140,7 @@ struct TodayView: View {
 
   private var soundCheck: some View {
     Button {
-      app.cover = .soundCheck
+      app.cover = .soundCheck(skipIntro: false)
     } label: {
       HStack(spacing: 16) {
         Image(systemName: "waveform.badge.magnifyingglass")
@@ -176,7 +180,7 @@ struct SoundTile: View {
   var body: some View {
     VStack(spacing: 8) {
       ZStack {
-        if let rate = progress?.recentClearRate {
+        if let progress, progress.recentClear > 0, let rate = progress.recentClearRate {
           ProgressRing(value: rate, lineWidth: 4).frame(width: 68, height: 68)
         }
         SoundBubble(sound: sound, size: 56)
@@ -218,26 +222,28 @@ struct SectionTitle: View {
   }
 }
 
-/// Seven days, with a dot for each day that had practice.
+/// This week, starting on the calendar's first weekday, with a dot for each day that had
+/// practice.
 struct WeekCard: View {
   let attempts: [Attempt]
 
   private var days: [Date] {
     let calendar = Calendar.current
-    let today = calendar.startOfDay(for: .now)
-    return (0..<7).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }
+    let start = PracticeCalendar.weekStart(of: .now, calendar: calendar)
+    return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }
   }
 
   var body: some View {
     let calendar = Calendar.current
+    let today = calendar.startOfDay(for: .now)
     let practiced = Set(attempts.map { calendar.startOfDay(for: $0.date) })
-    let weekTries = attempts.filter { $0.date >= (days.first ?? .now) }.count
+    let practicedDays = days.filter { practiced.contains($0) }.count
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text("\(weekTries)")
+        Text("\(practicedDays)")
           .font(.system(size: 34, weight: .medium, design: .serif))
           .contentTransition(.numericText())
-        Text(weekTries == 1 ? "try this week" : "tries this week")
+        Text(practicedDays == 1 ? "practice day this week" : "practice days this week")
           .font(.headline)
           .foregroundStyle(Theme.muted)
       }
@@ -247,7 +253,7 @@ struct WeekCard: View {
           let isToday = calendar.isDateInToday(day)
           VStack(spacing: 6) {
             Circle()
-              .fill(done ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(Theme.wash))
+              .fill(done ? Theme.accent : day > today ? Color.clear : Theme.wash)
               .overlay {
                 if done {
                   Image(systemName: "checkmark")
@@ -255,7 +261,10 @@ struct WeekCard: View {
                     .foregroundStyle(Theme.onAccent)
                 }
               }
-              .overlay(Circle().strokeBorder(isToday && !done ? Theme.accent : .clear, lineWidth: 2))
+              .overlay(
+                Circle().strokeBorder(
+                  isToday && !done ? Theme.accent : day > today ? Theme.hairline : .clear,
+                  lineWidth: isToday ? 2 : 1))
               .frame(width: 30, height: 30)
             Text(day.formatted(.dateTime.weekday(.narrow)))
               .font(.caption.weight(isToday ? .bold : .medium))
@@ -268,7 +277,8 @@ struct WeekCard: View {
     .padding(.vertical, 18)
     .ruled()
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(weekTries) tries this week, practiced on \(days.filter { practiced.contains($0) }.count) of the last 7 days")
+    .accessibilityLabel(
+      practicedDays == 1 ? "Practiced on 1 day this week" : "Practiced on \(practicedDays) days this week")
   }
 }
 
@@ -280,5 +290,17 @@ struct ServiceOffBanner: View {
       .foregroundStyle(Theme.muted)
       .padding(.vertical, 12)
       .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// Shown when practice couldn't be saved. Doesn't block anything.
+struct SaveFailedNotice: View {
+  var body: some View {
+    Label("Couldn’t save practice. Your iPhone may be full.", systemImage: "exclamationmark.triangle")
+      .font(.subheadline)
+      .foregroundStyle(Theme.again)
+      .padding(.vertical, 10)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .accessibilityIdentifier("saveFailed")
   }
 }

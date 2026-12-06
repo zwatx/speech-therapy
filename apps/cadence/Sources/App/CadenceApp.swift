@@ -69,18 +69,31 @@ struct RootView: View {
     }
     .fullScreenCover(item: $app.cover) { cover in
       switch cover {
-      case .soundCheck: SoundCheckView()
+      case .soundCheck(let skipIntro): SoundCheckView(skipIntro: skipIntro)
       case .practice(let soundID): PracticeView(soundID: soundID)
       case .calibration: CalibrationView()
       }
     }
     .task { await app.refreshServiceStatus() }
     .onChange(of: scenePhase) { _, phase in
-      if phase == .active { Task { await app.refreshServiceStatus() } }
+      app.grownUp.scenePhaseChanged(to: phase)
+      if phase == .active {
+        Task { await app.refreshServiceStatus() }
+        app.faceTracker.resumeAfterInterruption()
+      }
       if phase == .background {
         app.faceTracker.stop()
         app.speaker.stop()
       }
+    }
+    .alert(
+      "Saved practice couldn’t be read",
+      isPresented: Binding(
+        get: { app.store.foundUnreadableData }, set: { if !$0 { app.store.acknowledgeUnreadableData() } })
+    ) {
+      Button("OK") { app.store.acknowledgeUnreadableData() }
+    } message: {
+      Text("Cadence is starting fresh. The old file is kept on this iPhone.")
     }
     .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in
       app.speaker.stop()

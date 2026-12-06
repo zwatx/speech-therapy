@@ -59,13 +59,26 @@ final class FaceTracker {
     let delegate = SessionDelegate { [weak self] event in self?.handle(event) }
     view.session.delegateQueue = .main
     view.session.delegate = delegate
+    self.view = view
+    self.delegate = delegate
+    view.session.run(Self.configuration(), options: [.resetTracking, .removeExistingAnchors])
+    state = .noFace
+  }
+
+  /// Runs the face session again after an interruption (another app took the camera, a call,
+  /// Split View on return). Called when ARKit says the interruption ended and when the app is
+  /// active again.
+  func resumeAfterInterruption() {
+    guard state == .interrupted, let view else { return }
+    view.session.run(Self.configuration(), options: [.resetTracking, .removeExistingAnchors])
+    state = .noFace
+  }
+
+  private static func configuration() -> ARFaceTrackingConfiguration {
     let configuration = ARFaceTrackingConfiguration()
     configuration.maximumNumberOfTrackedFaces = 1
     configuration.isLightEstimationEnabled = false
-    self.view = view
-    self.delegate = delegate
-    view.session.run(configuration, options: [.resetTracking, .removeExistingAnchors])
-    state = .noFace
+    return configuration
   }
 
   func stop() {
@@ -108,11 +121,13 @@ final class FaceTracker {
     case .interrupted:
       state = .interrupted
       latest = nil
+    case .interruptionEnded:
+      resumeAfterInterruption()
     }
   }
 
   private final class SessionDelegate: NSObject, ARSessionDelegate {
-    enum Event { case frame(MouthFrame), interrupted }
+    enum Event { case frame(MouthFrame), interrupted, interruptionEnded }
     let handler: @MainActor (Event) -> Void
     init(handler: @escaping @MainActor (Event) -> Void) { self.handler = handler }
 
@@ -132,6 +147,10 @@ final class FaceTracker {
 
     nonisolated func sessionWasInterrupted(_ session: ARSession) {
       MainActor.assumeIsolated { handler(.interrupted) }
+    }
+
+    nonisolated func sessionInterruptionEnded(_ session: ARSession) {
+      MainActor.assumeIsolated { handler(.interruptionEnded) }
     }
 
     nonisolated func session(_ session: ARSession, didFailWithError error: any Error) {

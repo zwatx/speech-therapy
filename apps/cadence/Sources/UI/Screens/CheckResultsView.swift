@@ -10,6 +10,7 @@ struct CheckResultsView: View {
 
   @State private var selected: Set<String>
   @State private var showingNote = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(
     record: SoundCheckRecord, previous: SoundCheckRecord?,
@@ -114,17 +115,19 @@ struct CheckResultsView: View {
   }
 
   private var suggestedLine: String {
-    NextPractice.suggestedFocus(from: record).isEmpty
-      ? "Pick sounds to practice." : "We picked a few to start. Tap to change."
+    switch NextPractice.suggestedFocus(from: record).count {
+    case 0: "Pick sounds to practice."
+    case 1: "We picked one. Tap to change."
+    case 2: "We picked two. Tap to change."
+    default: "We picked three. Tap to change."
+    }
   }
 
   private var lead: String {
     if notYetClear.isEmpty { return "Every sound came through clearly." }
-    if clear.isEmpty { return "We couldn’t hear a clear sound this time." }
-    let total = record.items.count
+    if clear.isEmpty { return "Let’s practice a few sounds." }
     return clear.count == 1
-      ? "1 of \(total) sounds came through clearly."
-      : "\(clear.count) of \(total) sounds came through clearly."
+      ? "1 sound came through clearly." : "\(clear.count) sounds came through clearly."
   }
 
   private var actions: some View {
@@ -161,7 +164,7 @@ struct CheckResultsView: View {
     let sound = Sounds.sound(id: item.soundID)
     let isOn = selected.contains(item.soundID)
     return Button {
-      withAnimation(.spring(duration: 0.25)) {
+      withAnimation(reduceMotion ? nil : .spring(duration: 0.25)) {
         if isOn { selected.remove(item.soundID) } else { selected.insert(item.soundID) }
       }
     } label: {
