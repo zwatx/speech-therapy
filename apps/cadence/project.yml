@@ -33,22 +33,32 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cadence.speechtherapy.app
         PRODUCT_NAME: Cadence
+        DEVELOPMENT_TEAM: 58393VQ6ZA
+        CODE_SIGN_STYLE: Automatic
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
-        INFOPLIST_KEY_NSMicrophoneUsageDescription: Cadence records each practice word so its feedback service can listen to how the sounds came out. Recordings aren't kept after practice.
-        INFOPLIST_KEY_NSCameraUsageDescription: Cadence can show a mirror of your mouth while you practice. Camera images are not saved or sent anywhere.
-        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Cadence connects to a feedback service on this device or your local network to listen to practice words.
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Cadence records each practice word and sends it to the feedback service you set up on your home network. Recordings are deleted from this iPhone after practice.
+        INFOPLIST_KEY_NSCameraUsageDescription: Cadence can show a mirror of your mouth while you practice. Lip shapes are measured on this iPhone; camera images are not saved or sent anywhere.
+        INFOPLIST_KEY_NSLocalNetworkUsageDescription: Cadence sends practice recordings to a feedback service on your home network to check each sound.
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: NO
     info:
       path: Sources/App/Info.plist
       properties:
+        # From the build settings, so MARKETING_VERSION / CURRENT_PROJECT_VERSION are the one
+        # source of the version (xcodegen would otherwise write 1.0 and 1).
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Paper while the app opens, light and dark (Assets: LaunchBackground).
+        UILaunchScreen:
+          UIColorName: LaunchBackground
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Only the system's own networking and no custom encryption: exempt from export filing.
+        ITSAppUsesNonExemptEncryption: false
   CadenceTests:
     type: bundle.unit-test
     platform: iOS
